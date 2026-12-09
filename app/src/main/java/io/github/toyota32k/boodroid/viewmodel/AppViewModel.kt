@@ -182,6 +182,12 @@ class AppViewModel: ViewModel(), IUtPropertyHost {
     var videoListSource: VideoListSource?
         get() = mediaFeed.listSource.value
         set(v) { mediaFeed.setVideoListSource(v) }
+    /**
+     * videoListSource の変更を監視するための読み取り専用フロー（Compose版 MainScreen がリストの内容を得るために使う）。
+     * videoList (ObservableList) と同じ内容のスナップショット (VideoListSource.list) を持つ。
+     */
+    val videoListSourceFlow: StateFlow<VideoListSource>
+        get() = mediaFeed.listSource
     val currentSource:StateFlow<IMediaSource?>
         get() = mediaFeed.currentSource
 

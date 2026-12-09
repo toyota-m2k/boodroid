@@ -18,6 +18,14 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
@@ -29,8 +37,18 @@ import io.github.toyota32k.binder.textBinding
 import io.github.toyota32k.binder.visibilityBinding
 import io.github.toyota32k.boodroid.common.compatGetParcelableExtra
 import io.github.toyota32k.boodroid.common.compatRegisterReceiver
+import io.github.toyota32k.boodroid.compose.ComposeMigrationFlags
+import io.github.toyota32k.boodroid.compose.main.MainActions
+import io.github.toyota32k.boodroid.compose.main.MainScreen
+import io.github.toyota32k.boodroid.compose.main.MainScreenHostState
+import io.github.toyota32k.boodroid.compose.main.MainUiState
+import io.github.toyota32k.boodroid.compose.main.VideoRowUiState
+import io.github.toyota32k.boodroid.compose.theme.BooTheme
+import io.github.toyota32k.boodroid.data.VideoItem
 import io.github.toyota32k.boodroid.databinding.ActivityMainBinding
 import io.github.toyota32k.boodroid.databinding.PanelVideoListBinding
+import io.github.toyota32k.boodroid.databinding.ViewMainPlayerBinding
+import io.github.toyota32k.boodroid.dialog.RatingDialog
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
 import io.github.toyota32k.boodroid.viewmodel.MainViewModel
 import io.github.toyota32k.dialog.UtDialogConfig
@@ -46,6 +64,7 @@ import io.github.toyota32k.dialog.task.showYesNoMessageBox
 import io.github.toyota32k.lib.player.model.PlayerControllerModel
 import io.github.toyota32k.lib.player.model.PlayerControllerModel.WindowMode
 import io.github.toyota32k.lib.player.model.PlaylistPlayerModel
+import io.github.toyota32k.lib.player.view.VideoPlayerView
 import io.github.toyota32k.logger.UtLog
 import io.github.toyota32k.utils.android.CompatBackKeyDispatcher
 import io.github.toyota32k.utils.gesture.Direction
@@ -80,6 +99,13 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
     private lateinit var gestureManager: UtScaleGestureManager
 
     /**
+     * リストパネルの表示状態（Normal: 表示 / Fullscreen, PinP: 非表示）と、現在のコンテンツが Compose かどうかを保持する。
+     * layoutForNormal / layoutForFullscreen / onEnterPinP は、setListPanelVisible() 経由でこの状態を更新し、
+     * 旧レイアウト(XML)の場合のみ controls のビューに反映する。
+     */
+    private val mainScreenHostState = MainScreenHostState()
+
+    /**
      * 普通のActivityなら、onCreate()の中で setContentViewしてバインドするが、PinPをサポートするために、
      * AndroidManifestで、
      * > android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
@@ -89,6 +115,19 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
      */
     private fun initViews() {
         logger.debug("mode=${controlPanelModel.windowMode.value}")
+
+        if (ComposeMigrationFlags.mainActivityCompose.get()) {
+            initComposeViews()
+        } else {
+            initLegacyViews()
+        }
+    }
+
+    /**
+     * 旧レイアウト (activity_main.xml + ViewBinding) による初期化
+     */
+    private fun initLegacyViews() {
+        mainScreenHostState.composeActive = false
 
         controls = ActivityMainBinding.inflate(layoutInflater)
         panel = PanelVideoListBinding.bind(controls.videoListPanel)
@@ -175,7 +214,15 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
 //        }
 
         // Gesture / Scaling
-        gestureManager = UtScaleGestureManager(this.applicationContext, enableDoubleTap = true, controls.videoViewer.manipulationTarget, minScale = 1f)
+        setupGestureManager(controls.videoViewer)
+    }
+
+    /**
+     * プレイヤービューに対するジェスチャー（タップ／ロングタップ／ダブルタップ／縦フリック／拡大・スクロール）を設定する。
+     * VideoPlayerView のインスタンスごとに１回だけ呼ぶこと。
+     */
+    private fun setupGestureManager(videoViewer: VideoPlayerView) {
+        gestureManager = UtScaleGestureManager(this.applicationContext, enableDoubleTap = true, videoViewer.manipulationTarget, minScale = 1f)
             .setup(this) {
                 onTap {
                     playerModel.togglePlay()
@@ -196,6 +243,117 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
                 }
             }
     }
+
+    // region Compose (ComposeMigrationFlags.mainActivityCompose)
+
+    /**
+     * Compose (MainScreen) による初期化。
+     * 旧レイアウトと同様、回転のたびに呼ばれてコンテンツ (ComposeView) を作り直す。controls / panel には触らない。
+     */
+    private fun initComposeViews() {
+        mainScreenHostState.composeActive = true
+
+        // setContentView() の中でコンポジション（= createPlayerView() でのバインド）が実行される可能性があるので、
+        // binder のリセットは、それより前に行っておく。
+        binder.reset()
+        binder.owner(this)
+
+        val isLandscape = landscape ?: resources.configuration.isLandscape
+        val actions = MainActions(
+            onSelectOfflineVideo = { viewModel.selectOfflineVideoCommand.invoke() },
+            onSetupOfflineMode = { viewModel.setupOfflineModeCommand.invoke() },
+            onRefresh = { appViewModel.refreshCommand.invoke(true) },
+            onHostSettings = { appViewModel.hostSettingsCommand.invoke() },
+            onPreferences = { appViewModel.preferencesCommand.invoke() },
+            onVideoClick = ::onVideoItemTapped,
+        )
+        val composeView = ComposeView(this).apply {
+            setContent {
+                BooTheme {
+                    MainScreenHost(isLandscape, actions)
+                }
+            }
+        }
+        setContentView(composeView)
+
+        when(controlPanelModel.windowMode.value) {
+            WindowMode.FULLSCREEN -> layoutForFullscreen()
+            WindowMode.NORMAL -> layoutForNormal()
+            else -> { logger.error("unexpected state on windowMode.") }
+        }
+
+        setupWindowInsetsListener(composeView, UtDialogConfig.SystemZone.SYSTEM_BARS)
+    }
+
+    /**
+     * 既存の ViewModel のフローから MainUiState を組み立てて MainScreen を表示する。
+     * - 初期値は StateFlow.value から得るので、最初のフレームから正しい状態になる。
+     * - PinP からの復帰でライフサイクル依存の collect が止まる問題があるので、collectAsStateWithLifecycle は使わない。
+     *   リストパネルの表示状態は、windowMode を collect せず、mainScreenHostState から得る。
+     */
+    @Composable
+    private fun MainScreenHost(isLandscape: Boolean, actions: MainActions) {
+        val offlineMode by appViewModel.offlineModeFlow.collectAsState()
+        val capability by appViewModel.capability.collectAsState()
+        val authenticated by appViewModel.authentication.authenticated.collectAsState()
+        val showTitle by appViewModel.showTitleOnScreen.collectAsState()
+        val currentSource by appViewModel.currentSource.collectAsState()
+        val playingSource by playerModel.currentSource.collectAsState()
+        val listSource by appViewModel.videoListSourceFlow.collectAsState()
+        val videos = remember(listSource) {
+            listSource.list.mapIndexed { index, item ->
+                // id の一意性はサーバー任せなので、キーにはインデックスを含める
+                VideoRowUiState(key = "$index:${item.id}", id = item.id, name = item.name)
+            }
+        }
+        val state = MainUiState(
+            isLandscape = isLandscape,
+            showListPanel = mainScreenHostState.showListPanel,
+            offlineMode = offlineMode,
+            offlineModeAvailable = !capability.needAuth,
+            showTitle = showTitle,
+            title = playingSource?.name ?: "",
+            privacyGuard = !authenticated && capability.needAuth,
+            videos = videos,
+            currentVideoId = currentSource?.id,
+        )
+        MainScreen(state = state, actions = actions, modifier = Modifier.fillMaxSize()) {
+            AndroidView(
+                factory = { createPlayerView() },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+
+    /**
+     * Compose版のプレイヤービューを作成する（AndroidView の factory から、ビューのインスタンスごとに１回だけ呼ばれる）。
+     * 旧レイアウトの video_viewer と同じ属性、同じバインド、同じジェスチャー設定。
+     */
+    private fun createPlayerView(): VideoPlayerView {
+        val videoViewer = ViewMainPlayerBinding.inflate(layoutInflater).root
+        videoViewer.bindViewModel(controlPanelModel, binder)
+        setupGestureManager(videoViewer)
+        return videoViewer
+    }
+
+    /**
+     * Compose版のリストアイテムがタップされた（VideoListView.onItemTapped と同じ処理）。
+     * - 再生中のアイテムなら RatingDialog を開く（VideoItem の場合のみ）
+     * - それ以外なら、そのアイテムを再生する
+     */
+    private fun onVideoItemTapped(index: Int) {
+        val listSource = appViewModel.videoListSource ?: return
+        val videoItem = listSource.list.getOrNull(index) ?: return
+        if (appViewModel.currentSource.value == videoItem) {
+            if (videoItem is VideoItem) {
+                RatingDialog.show(videoItem)
+            }
+        } else {
+            listSource.setCurrentSource(videoItem)
+        }
+    }
+
+    // endregion
 
 //    private var updatingTheme:Boolean = false
 //    fun restartActivityToUpdateTheme() {
@@ -528,14 +686,25 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
 
     private val exceptPlayerViews:Array<View> get() = arrayOf(controls.videoListPanel)
 
+    /**
+     * プレイヤー以外のビュー（リストパネル）の表示／非表示を切り替える。
+     * Compose版では mainScreenHostState の更新だけで、controls には触らない（lateinit が未初期化のため）。
+     */
+    private fun setListPanelVisible(visible: Boolean) {
+        mainScreenHostState.showListPanel = visible
+        if (!mainScreenHostState.composeActive) {
+            for(v in exceptPlayerViews) {
+                v.visibility = if (visible) View.VISIBLE else View.GONE
+            }
+        }
+    }
+
     private fun layoutForFullscreen() {
 //        appViewModel.keepAlive(true)
         logger.debug()
         controlPanelModel.showControlPanel.value = false
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        for(v in exceptPlayerViews) {
-            v.visibility = View.GONE
-        }
+        setListPanelVisible(false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.insetsController?.hide(
                 WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
@@ -561,9 +730,7 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
         logger.debug()
         controlPanelModel.showControlPanel.value = true
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        for(v in exceptPlayerViews) {
-            v.visibility = View.VISIBLE
-        }
+        setListPanelVisible(true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.insetsController?.show(
                 WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
@@ -744,9 +911,7 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
         logger.debug()
         isPinP = true
 
-        for(v in exceptPlayerViews) {
-            v.visibility = View.GONE
-        }
+        setListPanelVisible(false)
 
         pinpScope = CoroutineScope(lifecycleScope.coroutineContext)
         controlPanelModel.playerModel.isPlaying.onEach { playing->

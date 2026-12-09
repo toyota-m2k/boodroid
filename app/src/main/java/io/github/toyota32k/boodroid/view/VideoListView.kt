@@ -19,6 +19,7 @@ import io.github.toyota32k.boodroid.databinding.ListItemVideoBinding
 import io.github.toyota32k.boodroid.dialog.RatingDialog
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
 import io.github.toyota32k.lib.player.model.IMediaSourceWithChapter
+import io.github.toyota32k.utils.GenericDisposable
 import io.github.toyota32k.utils.android.getAttrColor
 import io.github.toyota32k.utils.android.getAttrColorAsDrawable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -59,7 +60,10 @@ class VideoListView @JvmOverloads constructor(
                     itemControls.videoItemText.text = videoItem.name
                     itemBinder
                         .owner(owner)
-                        .bindCommand(LiteUnitCommand { onItemTapped(videoItem) }, itemControls.videoItemText)
+                        .bindCommand(
+                            LiteUnitCommand { onItemTapped(videoItem) },
+                            itemControls.videoItemText
+                        )
                         .genericBoolBinding(
                             itemControls.videoItemText,
                             model.currentSource.map { it?.id == videoItem.id }) { view, hit ->
@@ -75,17 +79,19 @@ class VideoListView @JvmOverloads constructor(
                 }
             )
         }
-        model.currentSource.onEach {
-            // 再生ターゲットが変わったときに、それをリスト内に表示するようスクロール
-            if(it!=null) {
-                val pos = model.videoList.indexOf(it)
-                if (pos >= 0) {
-                    scrollToPosition(pos)
-                }
+        .add {
+            val job = model.currentSource.onEach {
+                // 再生ターゲットが変わったときに、それをリスト内に表示するようスクロール
+                if (it != null) {
+                    val pos = model.videoList.indexOf(it)
+                    if (pos >= 0) {
+                        scrollToPosition(pos)
+                    }
 //                LastPlayInfo.set(owner as Context, it.id, null, null)
-            }
-        }.launchIn(owner.lifecycleScope)
-
+                }
+            }.launchIn(owner.lifecycleScope)
+            GenericDisposable { job.cancel() }
+        }
     }
 
     private fun onItemTapped(videoItem: IMediaSourceWithChapter) {
