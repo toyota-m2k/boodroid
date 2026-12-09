@@ -13,20 +13,20 @@ import okhttp3.Request
 import org.json.JSONObject
 
 class VideoListSource(val list:List<IMediaSourceWithChapter>, val modifiedDate:Long) {
-    suspend fun checkUpdate(date:Long) : Boolean {
-        val url = AppViewModel.url.check(date) ?: return false
-        val req = Request.Builder()
-            .url(url)
-            .get()
-            .build()
-        return try {
-            val json = NetClient.executeAndGetJsonAsync(req)
-            json.getString("update") == "1"
-        } catch(e:Throwable) {
-            NetClient.logger.stackTrace(e)
-            return false
-        }
-    }
+//    suspend fun checkUpdate(date:Long) : Boolean {
+//        val url = AppViewModel.url.check(date) ?: return false
+//        val req = Request.Builder()
+//            .url(url)
+//            .get()
+//            .build()
+//        return try {
+//            val json = NetClient.executeAndGetJsonAsync(req)
+//            json.getString("update") == "1"
+//        } catch(e:Throwable) {
+//            NetClient.logger.stackTrace(e)
+//            return false
+//        }
+//    }
 
     val currentSourceIndex = MutableStateFlow<Int>(-1)
     val hasNext: Flow<Boolean> = currentSourceIndex.map {
@@ -77,6 +77,7 @@ class VideoListSource(val list:List<IMediaSourceWithChapter>, val modifiedDate:L
             currentSourceIndex.value = list.size - 1
         }
     }
+
 
     companion object {
         val empty:VideoListSource = VideoListSource(emptyList(), 0)

@@ -87,5 +87,7 @@
     <string name="flip_camera">Flip Camera</string>
     <string name="discover_servers">Discover</string>
     <string name="use_https">Use HTTPS</string>
+    <string name="close">Close</string>
+    <string name="whats_new">What\'s new</string>
 
 </resources>

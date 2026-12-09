@@ -17,18 +17,22 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import io.github.toyota32k.binder.Binder
 import io.github.toyota32k.binder.BoolConvert
+import io.github.toyota32k.binder.command.LiteUnitCommand
 import io.github.toyota32k.binder.command.bindCommand
 import io.github.toyota32k.binder.multiVisibilityBinding
+import io.github.toyota32k.binder.recyclerViewBinding
 import io.github.toyota32k.binder.textBinding
 import io.github.toyota32k.binder.visibilityBinding
 import io.github.toyota32k.boodroid.common.compatGetParcelableExtra
 import io.github.toyota32k.boodroid.common.compatRegisterReceiver
+import io.github.toyota32k.boodroid.data.WhatsNewModel
 import io.github.toyota32k.boodroid.databinding.ActivityMainBinding
 import io.github.toyota32k.boodroid.databinding.PanelVideoListBinding
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
@@ -137,7 +141,16 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
             .visibilityBinding(controls.titleText, appViewModel.showTitleOnScreen)
             .textBinding(controls.titleText, playerModel.currentSource.map { it?.name ?: ""})
             .visibilityBinding(controls.privacyGuard, viewModel.privacyGuard)
-
+            .visibilityBinding(controls.whatsNewPanel, viewModel.whatsNew.hasNewItems)
+            .recyclerViewBinding<WhatsNewModel.WNItem>(controls.whatsNewList) {
+                options(
+                    list=viewModel.whatsNew.whatsNewList,
+                    itemLayoutId = R.layout.list_item_video,
+                    bindView = {_,view,item->
+                        view.findViewById<TextView>(R.id.video_item_text).text = item.name
+                    })
+            }
+            .bindCommand(LiteUnitCommand {viewModel.whatsNew.reset() }, controls.whatsNewCloseButton)
         controls.videoViewer.bindViewModel(controlPanelModel, binder)
 
         when(controlPanelModel.windowMode.value) {

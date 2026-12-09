@@ -67,7 +67,7 @@ interface IURLResolver {
     fun auth(token:String):String
     val list:String
     fun list(date:Long):String
-    fun check(date:Long):String?
+    fun check(date:Long):String
     fun item(id:String):String
     fun audio(id:String):String
     fun chapter(id:String):String?
@@ -489,8 +489,8 @@ class AppViewModel: ViewModel(), IUtPropertyHost {
         override fun list(date:Long):String {
             return VideoItemFilter.urlWithQueryString(settings, date, authToken)
         }
-        override fun check(date:Long):String? {
-            return if(capability.value.diff) "${baseUrl}/check?date=${date}" else null
+        override fun check(date:Long):String {
+            return "${baseUrl}/check?date=${date}"
         }
         override fun item(id:String):String {
             val qb = QueryBuilder()
