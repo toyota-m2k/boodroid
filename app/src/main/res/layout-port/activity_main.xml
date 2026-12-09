@@ -53,28 +53,18 @@
             android:visibility="gone"
             />
 
-        <androidx.constraintlayout.widget.ConstraintLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent">
-
-            <androidx.constraintlayout.widget.Guideline
-                android:id="@+id/whats_new_half_guide"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                app:layout_constraintGuide_percent="0.5" />
-
+        <io.github.toyota32k.viewex.library.FrameLayoutEx
+            android:id="@+id/whats_new_panel"
+            android:layout_width="350dp"
+            android:layout_height="wrap_content"
+            app:maxHeight="450dp"
+            android:layout_gravity="top|end"
+            >
             <LinearLayout
-                android:id="@+id/whats_new_panel"
-                android:layout_width="200dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:background="?attr/colorSurfaceVariant"
-                app:layout_constrainedHeight="true"
-                app:layout_constraintTop_toBottomOf="@id/whats_new_half_guide"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintVertical_bias="1"
                 >
                 <LinearLayout
                     android:orientation="horizontal"
@@ -111,6 +101,6 @@
                     android:layout_marginHorizontal="4dp"
                     />
             </LinearLayout>
-        </androidx.constraintlayout.widget.ConstraintLayout>
+        </io.github.toyota32k.viewex.library.FrameLayoutEx>
     </FrameLayout>
 </LinearLayout>

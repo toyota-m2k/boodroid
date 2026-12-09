@@ -125,7 +125,7 @@ class WhatsNewModel {
 
     private fun onNewItems(caller:Checker, list:List<WNItem>) {
         synchronized(this) {
-            if (caller != checker) return
+            if (caller != checker||list.isEmpty()) return
             whatsNewList.addAll(list)
             hasNewItems.value = whatsNewList.isNotEmpty()
         }
