@@ -357,7 +357,7 @@ class AppViewModel: ViewModel(), IUtPropertyHost {
                         it.playerModel.pause()
                     }
                     val pos = it.playerModel.playerSeekPosition.value
-                    PlayInfoOnHost.set(address, current.id, pos, isPlaying)
+                    PlayInfoOnHost.set(address, current.id, pos, isPlaying, videoListSource?.modifiedDate?:0L)
                     isPlaying
                 } else false
             }
@@ -372,9 +372,12 @@ class AppViewModel: ViewModel(), IUtPropertyHost {
                 val index = source.list.indexOfFirst { it.id == info.id }
                 if (index >= 0) {
                     source.setCurrentSource(index, info.position)
+                    return
                 }
             }
         }
+        // fallback ... start from top of the list
+        source.setCurrentSource(0)
     }
 
     /**
