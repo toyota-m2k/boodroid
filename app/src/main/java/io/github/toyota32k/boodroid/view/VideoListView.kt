@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.TextView
 import androidx.annotation.ColorInt
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.github.toyota32k.binder.Binder
@@ -47,6 +48,7 @@ class VideoListView @JvmOverloads constructor(
         }
         layoutManager = LinearLayoutManager(context)
         setHasFixedSize(true)
+        addItemDecoration(DividerItemDecoration(context, DividerItemDecoration.VERTICAL))
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -57,7 +59,7 @@ class VideoListView @JvmOverloads constructor(
             options(
                 list = model.videoList,
                 inflater = ListItemVideoBinding::inflate,
-                bindView = { itemControls, itemBinder, view, videoItem ->
+                bindView = { itemControls, itemBinder, cell, videoItem ->
                     itemControls.videoItemText.text = videoItem.name
                     itemControls.newLabel.visibility = if (videoItem is VideoItem && videoItem.isNew) View.VISIBLE else View.GONE
                     itemBinder
@@ -68,10 +70,10 @@ class VideoListView @JvmOverloads constructor(
                             model.currentSource.map { it?.id == videoItem.id }) { view, hit ->
                             val txv = view as TextView
                             if (hit) {
-                                txv.background = selectedColor
+                                cell.background = selectedColor
                                 txv.setTextColor(selectedTextColor)
                             } else {
-                                txv.background = normalColor
+                                cell.background = normalColor
                                 txv.setTextColor(normalTextColor)
                             }
                         }
@@ -86,13 +88,15 @@ class VideoListView @JvmOverloads constructor(
                     whatsNewModel.resetOne(src.id)
                     val pos = model.videoList.indexOfFirst { (it as? VideoItem)?.id == src.id }
                     if (pos>=0) {
-                        adapter?.notifyItemChanged(pos)
+                        model.videoList[pos] = src
+                        //adapter?.notifyItemChanged(pos)
                     }
                 }
                 val pos = model.videoList.indexOf(src)
                 if (pos >= 0) {
                     scrollToPosition(pos)
                 }
+                model.storeCurrentPlayingInfo(pause = false)
 //                LastPlayInfo.set(owner as Context, it.id, null, null)
             }
         }.launchIn(owner.lifecycleScope)

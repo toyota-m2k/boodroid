@@ -6,7 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:paddingBottom="1dp"
-    android:background="@drawable/bordered_list_item_bg"
+    android:background="?attr/colorSurface"
     >
 
     <TextView
@@ -28,8 +28,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="start|center_vertical"
-        android:layout_marginHorizontal="6dp"
-        android:layout_marginVertical="8dp"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="8dp"
         android:clickable="true"
         tools:text="abcdeig"
         tools:textColor="?attr/colorOnSurface"

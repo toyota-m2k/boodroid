@@ -151,26 +151,21 @@ class MainViewModel : ViewModel() {
         }
         if (src != null) {
             lastUpdate = src.modifiedDate
+            val hostInfo = AppViewModel.instance.restoreLastPlayingPosition(src)
+            if (hostInfo!=null && hostInfo.listDate>0) {
+                if (hostInfo.listDate < lastUpdate) {
+                    lastUpdate = hostInfo.listDate
+                }
+            }
 
-            AppViewModel.instance.restoreLastPlayingPosition(src)
-//                AppViewModel.logger.debug("list.count=${src.list.size}")
-//                val pos = getPlayPositionInfo(src.list)
-//                src.setCurrentSource(pos.index, pos.position)
-//                if(updateTimerTask==null) {
-//                    updateTimerTask = Timer().run {
-//                        schedule(60000,60000) {
-//                            updateVideoList()
-//                        }
-//                    }
-//                }
-            AppViewModel.instance.videoListSource = src
+            withContext(Dispatchers.Main) { AppViewModel.instance.videoListSource = src }
             AppViewModel.instance.settings.hostAddress?.apply {
-                whatsNew.kick(this, lastUpdate, ::onItemListChanged)
+                whatsNew.kick(this,  lastUpdate, ::onItemListChanged)
             }
         } else {
             AppViewModel.logger.debug("list empty")
             lastUpdate = 0L
-            AppViewModel.instance.videoListSource = null
+            withContext(Dispatchers.Main) { AppViewModel.instance.videoListSource = null }
             whatsNew.cancel()
         }
     }

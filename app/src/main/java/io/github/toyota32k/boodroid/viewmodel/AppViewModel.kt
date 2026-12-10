@@ -364,20 +364,22 @@ class AppViewModel: ViewModel(), IUtPropertyHost {
         } else false
     }
 
-    fun restoreLastPlayingPosition(source:VideoListSource) {
+    fun restoreLastPlayingPosition(source:VideoListSource):PlayInfoOnHost? {
         val address = if (settings.offlineMode) "#" else settings.hostAddress
+        var info: PlayInfoOnHost? = null
         if (address!=null) {
-            val info = PlayInfoOnHost.get(address)
+            info = PlayInfoOnHost.get(address)
             if (info != null) {
                 val index = source.list.indexOfFirst { it.id == info.id }
                 if (index >= 0) {
                     source.setCurrentSource(index, info.position)
-                    return
+                    return info
                 }
             }
         }
         // fallback ... start from top of the list
         source.setCurrentSource(0)
+        return info
     }
 
     /**

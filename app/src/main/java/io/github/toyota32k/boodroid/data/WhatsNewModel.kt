@@ -2,12 +2,8 @@ package io.github.toyota32k.boodroid.data
 
 import io.github.toyota32k.binder.list.ObservableList
 import io.github.toyota32k.boodroid.common.toIterable
-import io.github.toyota32k.boodroid.data.VideoListSource.Companion.getChapters
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
-import io.github.toyota32k.boodroid.viewmodel.MainViewModel
 import io.github.toyota32k.boodroid.viewmodel.MainViewModel.Companion.logger
-import io.github.toyota32k.utils.FlowableEvent
-import io.github.toyota32k.utils.UtResetableEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONObject
+import kotlin.math.max
 import kotlin.time.Duration.Companion.seconds
 
 class WhatsNewModel {
@@ -56,12 +53,13 @@ class WhatsNewModel {
         fun kick(onChanged:suspend (hostName:String)->Long?):Checker {
             if (!isSupported) return this
             job = CoroutineScope(Dispatchers.IO).launch {
+                delay(if(lastDate>0) 1.seconds else coolingTime)
                 while (isActive) {
-                    delay(coolingTime)
                     if (checkNewItems(lastDate)) {
                         val nextDate = onChanged(hostName) ?: continue
                         lastDate = nextDate
                     }
+                    delay(coolingTime)
                 }
             }
             return this
@@ -142,8 +140,11 @@ class WhatsNewModel {
 
     fun kick(hostName:String, initialDate:Long, onChanged:suspend (hostName:String)->Long?) {
         synchronized(this) {
-            if (checker?.hostName == hostName) {
-                checker?.lastDate = initialDate
+            checker?.also { c ->
+                if (c.hostName == hostName) {
+                    c.lastDate = max(initialDate, c.lastDate)
+                    return
+                }
             }
             checker?.cancel()
             checker = Checker(hostName, initialDate, ::onNewItems).apply {
