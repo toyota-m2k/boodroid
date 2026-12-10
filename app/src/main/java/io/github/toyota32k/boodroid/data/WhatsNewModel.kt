@@ -115,6 +115,15 @@ class WhatsNewModel {
         }
     }
 
+    fun resetOne(id:String) {
+        synchronized(this) {
+            whatsNewList.removeAll { it.id == id }
+            if (whatsNewList.isEmpty()) {
+                hasNewItems.value = false
+            }
+        }
+    }
+
     fun cancel() {
         synchronized(this) {
             reset()

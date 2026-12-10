@@ -78,6 +78,13 @@ class VideoListSource(val list:List<IMediaSourceWithChapter>, val modifiedDate:L
         }
     }
 
+    fun goto(id:String) {
+        val index = list.indexOfFirst { it.id == id }
+        if (index>=0) {
+            currentSourceIndex.value = index
+        }
+    }
+
 
     companion object {
         val empty:VideoListSource = VideoListSource(emptyList(), 0)

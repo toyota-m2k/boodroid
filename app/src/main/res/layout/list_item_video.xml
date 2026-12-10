@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"        android:orientation="vertical"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:orientation="horizontal"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:paddingBottom="1dp"
@@ -9,12 +10,26 @@
     >
 
     <TextView
+        android:id="@+id/new_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="6sp"
+        android:text="NEW"
+        android:layout_gravity="center_vertical"
+        android:background="?attr/colorTertiary"
+        android:textColor="?attr/colorOnTertiary"
+        android:paddingHorizontal="3dp"
+        android:paddingVertical="1dp"
+        android:layout_marginStart="6dp"
+        />
+
+    <TextView
         android:id="@+id/video_item_text"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="start|center_vertical"
-        android:paddingHorizontal="6dp"
-        android:paddingVertical="8dp"
+        android:layout_marginHorizontal="6dp"
+        android:layout_marginVertical="8dp"
         android:clickable="true"
         tools:text="abcdeig"
         tools:textColor="?attr/colorOnSurface"

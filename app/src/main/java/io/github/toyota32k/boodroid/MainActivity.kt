@@ -108,7 +108,7 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
 //
 //        listPanel = findViewById(R.id.video_list_panel)
 
-        panel.videoList.bindViewModel(binder)
+        panel.videoList.bindViewModel(binder, viewModel.whatsNew)
 
 //        val selectButton = findViewById<ImageButton>(R.id.select_button)
 //        val upButton = findViewById<ImageButton>(R.id.up_button)
@@ -146,8 +146,12 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
                 options(
                     list=viewModel.whatsNew.whatsNewList,
                     itemLayoutId = R.layout.list_item_video,
-                    bindView = {_,view,item->
-                        view.findViewById<TextView>(R.id.video_item_text).text = item.name
+                    fixedSize = false,  // アイテム追加時に高さを再計算させる
+                    bindView = {itemBinder,view,item->
+                        val textView = view.findViewById<TextView>(R.id.video_item_text).apply { text = item.name }
+                        itemBinder.bindCommand(LiteUnitCommand {
+                            appViewModel.videoListSource?.goto(item.id)
+                        }, view, textView)
                     })
             }
             .bindCommand(LiteUnitCommand {viewModel.whatsNew.reset() }, controls.whatsNewCloseButton)

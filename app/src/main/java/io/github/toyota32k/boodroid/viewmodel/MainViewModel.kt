@@ -135,7 +135,13 @@ class MainViewModel : ViewModel() {
                 )
                 serverAvailable = cap != null
                 appViewModel.setCapability(cap ?: ServerCapability.empty)
-                VideoListSource.retrieve()
+                VideoListSource.retrieve()?.apply {
+                    if (whatsNew.hasNewItems.value) {
+                        for(v in whatsNew.whatsNewList.toList()) {
+                            (list.firstOrNull { it.id == v.id } as? VideoItem)?.isNew = true
+                        }
+                    }
+                }
             }
         } catch (e: Throwable) {
             AppViewModel.logger.stackTrace(e)

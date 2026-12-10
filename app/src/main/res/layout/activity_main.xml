@@ -61,10 +61,13 @@
 
             <io.github.toyota32k.viewex.library.FrameLayoutEx
                 android:id="@+id/whats_new_panel"
-                android:layout_gravity="end|top"
                 android:layout_width="350dp"
                 android:layout_height="wrap_content"
-                app:maxHeight="400dp"
+                app:maxHeight="300dp"
+                android:layout_gravity="center"
+                android:background="?attr/colorTertiary"
+                android:paddingHorizontal="2dp"
+                android:paddingBottom="2dp"
                 >
 
                 <LinearLayout
@@ -77,14 +80,14 @@
                         android:orientation="horizontal"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="?attr/colorSecondary"
+                        android:background="?attr/colorTertiary"
                     >
                         <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/whats_new"
-                            android:textColor="?attr/colorOnSecondary"
+                            android:textColor="?attr/colorOnTertiary"
                             android:layout_gravity="center_vertical"
                             android:layout_marginStart="4dp"
                             android:textSize="18sp"
@@ -96,7 +99,7 @@
                             android:layout_height="@dimen/media_button_height"
                             android:contentDescription="@string/close"
                             app:srcCompat="@drawable/ic_cancel"
-                            app:tint="?attr/colorOnSecondary"
+                            app:tint="?attr/colorOnTertiary"
                             android:background="?attr/selectableItemBackground"
                             android:layout_gravity="end"
                             />
@@ -105,7 +108,8 @@
                         android:id="@+id/whats_new_list"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="4dp"
+                        android:layout_marginHorizontal="5dp"
+                        android:layout_marginVertical="2dp"
                         />
                 </LinearLayout>
             </io.github.toyota32k.viewex.library.FrameLayoutEx>

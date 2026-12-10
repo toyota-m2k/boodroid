@@ -35,6 +35,8 @@ class VideoItem private constructor (j: JSONObject, val chapterRetriever: (suspe
     override var startPosition:AtomicLong = AtomicLong(0L)
     private var chapterList : IChapterList? = null
 
+    var isNew:Boolean = false
+
     private suspend fun retrieveChapterList(): IChapterList {
         if (chapterRetriever == null) {
             return IChapterList.Empty
