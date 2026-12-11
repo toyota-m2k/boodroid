@@ -16,6 +16,7 @@ import io.github.toyota32k.boodroid.data.VideoListSource
 import io.github.toyota32k.boodroid.data.WhatsNewModel
 import io.github.toyota32k.boodroid.dialog.OfflineDialog
 import io.github.toyota32k.boodroid.dialog.VideoSelectDialog
+import io.github.toyota32k.boodroid.dialog.WhatsNewDialog
 import io.github.toyota32k.boodroid.offline.OfflineManager
 import io.github.toyota32k.dialog.task.UtImmortalTask
 import io.github.toyota32k.dialog.task.showConfirmMessageBox
@@ -197,6 +198,9 @@ class MainViewModel : ViewModel() {
     private suspend fun onItemListChanged(name:String):Long? {
         if (name!= AppViewModel.instance.settings.activeHost?.address) return null
         refreshVideoList(false)
+        if (!whatsNew.whatsNewList.isEmpty()) {
+            WhatsNewDialog.showDialog(this)
+        }
         return AppViewModel.instance.videoListSource?.modifiedDate
     }
 

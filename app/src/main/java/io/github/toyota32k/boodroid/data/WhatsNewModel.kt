@@ -134,7 +134,7 @@ class WhatsNewModel {
         synchronized(this) {
             if (caller != checker||list.isEmpty()) return
             whatsNewList.addAll(list)
-            hasNewItems.value = whatsNewList.isNotEmpty()
+            hasNewItems.value = true
         }
     }
 

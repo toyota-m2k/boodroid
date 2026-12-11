@@ -141,20 +141,6 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
             .visibilityBinding(controls.titleText, appViewModel.showTitleOnScreen)
             .textBinding(controls.titleText, playerModel.currentSource.map { it?.name ?: ""})
             .visibilityBinding(controls.privacyGuard, viewModel.privacyGuard)
-            .visibilityBinding(controls.whatsNewPanel, viewModel.whatsNew.hasNewItems)
-            .recyclerViewBinding<WhatsNewModel.WNItem>(controls.whatsNewList) {
-                options(
-                    list=viewModel.whatsNew.whatsNewList,
-                    itemLayoutId = R.layout.list_item_video,
-                    fixedSize = false,  // アイテム追加時に高さを再計算させる
-                    bindView = {itemBinder,view,item->
-                        val textView = view.findViewById<TextView>(R.id.video_item_text).apply { text = item.name }
-                        itemBinder.bindCommand(LiteUnitCommand {
-                            appViewModel.videoListSource?.goto(item.id)
-                        }, view, textView)
-                    })
-            }
-            .bindCommand(LiteUnitCommand {viewModel.whatsNew.reset() }, controls.whatsNewCloseButton)
         controls.videoViewer.bindViewModel(controlPanelModel, binder)
 
         when(controlPanelModel.windowMode.value) {
