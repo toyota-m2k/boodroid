@@ -53,7 +53,8 @@ class WhatsNewDialog : UtDialogEx() {
         widthOption = WidthOption.LIMIT(350)
         heightOption = HeightOption.COMPACT
         gravityOption = GravityOption.CENTER
-        rightButtonType = ButtonType.CLOSE
+        noFooter = true
+        useCompactCloseButton = true
     }
 
     private fun setSelectionColor(textView: TextView, selected: Boolean) {
