@@ -4,9 +4,11 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
+import android.view.View
 import android.widget.TextView
 import androidx.annotation.ColorInt
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.github.toyota32k.binder.Binder
@@ -15,6 +17,7 @@ import io.github.toyota32k.binder.command.bindCommand
 import io.github.toyota32k.binder.genericBoolBinding
 import io.github.toyota32k.binder.recyclerViewBindingEx
 import io.github.toyota32k.boodroid.data.VideoItem
+import io.github.toyota32k.boodroid.data.WhatsNewModel
 import io.github.toyota32k.boodroid.databinding.ListItemVideoBinding
 import io.github.toyota32k.boodroid.dialog.RatingDialog
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
@@ -45,18 +48,20 @@ class VideoListView @JvmOverloads constructor(
         }
         layoutManager = LinearLayoutManager(context)
         setHasFixedSize(true)
+        addItemDecoration(DividerItemDecoration(context, DividerItemDecoration.VERTICAL))
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun bindViewModel(binder: Binder) {
+    fun bindViewModel(binder: Binder, whatsNewModel: WhatsNewModel) {
         val owner = binder.lifecycleOwner!!
         binder
         .recyclerViewBindingEx(this) {
             options(
                 list = model.videoList,
                 inflater = ListItemVideoBinding::inflate,
-                bindView = { itemControls, itemBinder, view, videoItem ->
+                bindView = { itemControls, itemBinder, cell, videoItem ->
                     itemControls.videoItemText.text = videoItem.name
+                    itemControls.newLabel.visibility = if (videoItem is VideoItem && videoItem.isNew) View.VISIBLE else View.GONE
                     itemBinder
                         .owner(owner)
                         .bindCommand(LiteUnitCommand { onItemTapped(videoItem) }, itemControls.videoItemText)
@@ -65,23 +70,33 @@ class VideoListView @JvmOverloads constructor(
                             model.currentSource.map { it?.id == videoItem.id }) { view, hit ->
                             val txv = view as TextView
                             if (hit) {
-                                txv.background = selectedColor
+                                cell.background = selectedColor
                                 txv.setTextColor(selectedTextColor)
                             } else {
-                                txv.background = normalColor
+                                cell.background = normalColor
                                 txv.setTextColor(normalTextColor)
                             }
                         }
                 }
             )
         }
-        model.currentSource.onEach {
+        model.currentSource.onEach {src->
             // 再生ターゲットが変わったときに、それをリスト内に表示するようスクロール
-            if(it!=null) {
-                val pos = model.videoList.indexOf(it)
+            if(src!=null) {
+                if (src is VideoItem && src.isNew) {
+                    src.isNew = false
+                    whatsNewModel.resetOne(src.id)
+                    val pos = model.videoList.indexOfFirst { (it as? VideoItem)?.id == src.id }
+                    if (pos>=0) {
+                        model.videoList[pos] = src
+                        //adapter?.notifyItemChanged(pos)
+                    }
+                }
+                val pos = model.videoList.indexOf(src)
                 if (pos >= 0) {
                     scrollToPosition(pos)
                 }
+                model.storeCurrentPlayingInfo(pause = false)
 //                LastPlayInfo.set(owner as Context, it.id, null, null)
             }
         }.launchIn(owner.lifecycleScope)

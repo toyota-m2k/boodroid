@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.github.toyota32k.binder.Binder
 import io.github.toyota32k.binder.command.LiteUnitCommand
+import io.github.toyota32k.binder.list.ObservableList
 import io.github.toyota32k.boodroid.BooApplication
 import io.github.toyota32k.boodroid.MainActivity
 import io.github.toyota32k.boodroid.R
@@ -12,8 +13,10 @@ import io.github.toyota32k.boodroid.data.NetClient
 import io.github.toyota32k.boodroid.data.ServerCapability
 import io.github.toyota32k.boodroid.data.VideoItem
 import io.github.toyota32k.boodroid.data.VideoListSource
+import io.github.toyota32k.boodroid.data.WhatsNewModel
 import io.github.toyota32k.boodroid.dialog.OfflineDialog
 import io.github.toyota32k.boodroid.dialog.VideoSelectDialog
+import io.github.toyota32k.boodroid.dialog.WhatsNewDialog
 import io.github.toyota32k.boodroid.offline.OfflineManager
 import io.github.toyota32k.dialog.task.UtImmortalTask
 import io.github.toyota32k.dialog.task.showConfirmMessageBox
@@ -27,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import org.json.JSONObject
 
 class MainViewModel : ViewModel() {
     companion object {
@@ -59,17 +63,17 @@ class MainViewModel : ViewModel() {
             prepared = true
             controlPanelModel = appViewModel.controlPanelModelSource.fetch()
             disposer.register(
-                appViewModel.refreshCommand.bindForever { refreshVideoList(it) },
+                appViewModel.refreshCommand.bindForever { viewModelScope.launch { refreshVideoList(it)} },
                 setupOfflineModeCommand.bindForever { setupOfflineMode() },
                 selectOfflineVideoCommand.bindForever { setupOfflineFilter() }
             )
-            refreshVideoList(false)
+            viewModelScope.launch { refreshVideoList(false) }
         }
         return this
     }
 
     override fun onCleared() {
-        super.onCleared()
+//        super.onCleared()
         if(prepared) {
             prepared = false
             disposer.reset()
@@ -117,49 +121,53 @@ class MainViewModel : ViewModel() {
     var serverAvailable: Boolean = false
         private set
 
-    private fun refreshVideoListFromServer() {
+    private suspend fun refreshVideoListFromServer() {
         AppViewModel.logger.debug()
-        viewModelScope.launch {
-            if(loading.value) {
-                AppViewModel.logger.error("busy.")
-                return@launch
-            }
-            val src = try {
-                loading.value = true
-                withContext(Dispatchers.IO) {
-                    val cap = ServerCapability.get(
-                        appViewModel.settings.hostAddress,
-                        appViewModel.settings.activeHost?.isHttps == true,
-                    )
-                    serverAvailable = cap!=null
-                    appViewModel.setCapability(cap ?: ServerCapability.empty)
-                    VideoListSource.retrieve()
+        if (loading.value) {
+            AppViewModel.logger.error("busy.")
+            return
+        }
+        val src = try {
+            loading.value = true
+            withContext(Dispatchers.IO) {
+                val cap = ServerCapability.get(
+                    appViewModel.settings.hostAddress,
+                    appViewModel.settings.activeHost?.isHttps == true,
+                )
+                serverAvailable = cap != null
+                appViewModel.setCapability(cap ?: ServerCapability.empty)
+                VideoListSource.retrieve()?.apply {
+                    if (whatsNew.hasNewItems.value) {
+                        for(v in whatsNew.whatsNewList.toList()) {
+                            (list.firstOrNull { it.id == v.id } as? VideoItem)?.isNew = true
+                        }
+                    }
                 }
-            } catch(e:Throwable) {
-                AppViewModel.logger.stackTrace(e)
-                null
-            } finally {
-                loading.value = false
             }
-            if(src!=null) {
-                lastUpdate = src.modifiedDate
-                AppViewModel.instance.restoreLastPlayingPosition(src)
-//                AppViewModel.logger.debug("list.count=${src.list.size}")
-//                val pos = getPlayPositionInfo(src.list)
-//                src.setCurrentSource(pos.index, pos.position)
-//                if(updateTimerTask==null) {
-//                    updateTimerTask = Timer().run {
-//                        schedule(60000,60000) {
-//                            updateVideoList()
-//                        }
-//                    }
-//                }
-                AppViewModel.instance.videoListSource = src
-            } else {
-                AppViewModel.logger.debug("list empty")
-                lastUpdate = 0L
-                AppViewModel.instance.videoListSource = null
+        } catch (e: Throwable) {
+            AppViewModel.logger.stackTrace(e)
+            null
+        } finally {
+            loading.value = false
+        }
+        if (src != null) {
+            lastUpdate = src.modifiedDate
+            val hostInfo = AppViewModel.instance.restoreLastPlayingPosition(src)
+            if (hostInfo!=null && hostInfo.listDate>0) {
+                if (hostInfo.listDate < lastUpdate) {
+                    lastUpdate = hostInfo.listDate
+                }
             }
+
+            withContext(Dispatchers.Main) { AppViewModel.instance.videoListSource = src }
+            AppViewModel.instance.settings.hostAddress?.apply {
+                whatsNew.kick(this,  lastUpdate, ::onItemListChanged)
+            }
+        } else {
+            AppViewModel.logger.debug("list empty")
+            lastUpdate = 0L
+            withContext(Dispatchers.Main) { AppViewModel.instance.videoListSource = null }
+            whatsNew.cancel()
         }
     }
 
@@ -187,11 +195,21 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun refreshVideoList(manualRefresh:Boolean) {
+    private suspend fun onItemListChanged(name:String):Long? {
+        if (name!= AppViewModel.instance.settings.activeHost?.address) return null
+        refreshVideoList(false)
+        if (!whatsNew.whatsNewList.isEmpty()) {
+            WhatsNewDialog.showDialog(this)
+        }
+        return AppViewModel.instance.videoListSource?.modifiedDate
+    }
+
+    suspend fun refreshVideoList(manualRefresh:Boolean) {
         if (manualRefresh) {
             // 手動更新の場合は、再生位置を保存しておく
             appViewModel.storeCurrentPlayingInfo(false)
         }
+
         if(AppViewModel.instance.offlineMode) {
             refreshVideoListFromLocal()
         } else {
@@ -266,5 +284,10 @@ class MainViewModel : ViewModel() {
         playerModel.pause()
         VideoSelectDialog.setupOfflineVideoFilter()
     }
+
+    // region What's new!
+    val whatsNew = WhatsNewModel()
+
+    // endregion
 
 }

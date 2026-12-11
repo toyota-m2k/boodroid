@@ -38,6 +38,7 @@ class BooApplication : Application(), ViewModelStoreOwner {
             showDialogImmediately = UtDialogConfig.ShowDialogMode.Commit
             showInDialogModeAsDefault = false
             draggable = true
+            dialogTheme = io.github.toyota32k.dialog.R.style.UtDialogThemeTertiary
 //            systemZoneOption = UtDialogConfig.SystemZoneOption.HIDE_ACTION_BAR
 //            dialogMarginOnLandscape = null
 //            useLegacyTheme()

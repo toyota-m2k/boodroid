@@ -17,18 +17,22 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import io.github.toyota32k.binder.Binder
 import io.github.toyota32k.binder.BoolConvert
+import io.github.toyota32k.binder.command.LiteUnitCommand
 import io.github.toyota32k.binder.command.bindCommand
 import io.github.toyota32k.binder.multiVisibilityBinding
+import io.github.toyota32k.binder.recyclerViewBinding
 import io.github.toyota32k.binder.textBinding
 import io.github.toyota32k.binder.visibilityBinding
 import io.github.toyota32k.boodroid.common.compatGetParcelableExtra
 import io.github.toyota32k.boodroid.common.compatRegisterReceiver
+import io.github.toyota32k.boodroid.data.WhatsNewModel
 import io.github.toyota32k.boodroid.databinding.ActivityMainBinding
 import io.github.toyota32k.boodroid.databinding.PanelVideoListBinding
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
@@ -104,7 +108,7 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
 //
 //        listPanel = findViewById(R.id.video_list_panel)
 
-        panel.videoList.bindViewModel(binder)
+        panel.videoList.bindViewModel(binder, viewModel.whatsNew)
 
 //        val selectButton = findViewById<ImageButton>(R.id.select_button)
 //        val upButton = findViewById<ImageButton>(R.id.up_button)
@@ -137,7 +141,6 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
             .visibilityBinding(controls.titleText, appViewModel.showTitleOnScreen)
             .textBinding(controls.titleText, playerModel.currentSource.map { it?.name ?: ""})
             .visibilityBinding(controls.privacyGuard, viewModel.privacyGuard)
-
         controls.videoViewer.bindViewModel(controlPanelModel, binder)
 
         when(controlPanelModel.windowMode.value) {

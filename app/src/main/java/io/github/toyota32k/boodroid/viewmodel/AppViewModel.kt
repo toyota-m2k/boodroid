@@ -67,7 +67,7 @@ interface IURLResolver {
     fun auth(token:String):String
     val list:String
     fun list(date:Long):String
-    fun check(date:Long):String?
+    fun check(date:Long):String
     fun item(id:String):String
     fun audio(id:String):String
     fun chapter(id:String):String?
@@ -357,24 +357,29 @@ class AppViewModel: ViewModel(), IUtPropertyHost {
                         it.playerModel.pause()
                     }
                     val pos = it.playerModel.playerSeekPosition.value
-                    PlayInfoOnHost.set(address, current.id, pos, isPlaying)
+                    PlayInfoOnHost.set(address, current.id, pos, isPlaying, videoListSource?.modifiedDate?:0L)
                     isPlaying
                 } else false
             }
         } else false
     }
 
-    fun restoreLastPlayingPosition(source:VideoListSource) {
+    fun restoreLastPlayingPosition(source:VideoListSource):PlayInfoOnHost? {
         val address = if (settings.offlineMode) "#" else settings.hostAddress
+        var info: PlayInfoOnHost? = null
         if (address!=null) {
-            val info = PlayInfoOnHost.get(address)
+            info = PlayInfoOnHost.get(address)
             if (info != null) {
                 val index = source.list.indexOfFirst { it.id == info.id }
                 if (index >= 0) {
                     source.setCurrentSource(index, info.position)
+                    return info
                 }
             }
         }
+        // fallback ... start from top of the list
+        source.setCurrentSource(0)
+        return info
     }
 
     /**
@@ -489,8 +494,8 @@ class AppViewModel: ViewModel(), IUtPropertyHost {
         override fun list(date:Long):String {
             return VideoItemFilter.urlWithQueryString(settings, date, authToken)
         }
-        override fun check(date:Long):String? {
-            return if(capability.value.diff) "${baseUrl}/check?date=${date}" else null
+        override fun check(date:Long):String {
+            return "${baseUrl}/check?date=${date}"
         }
         override fun item(id:String):String {
             val qb = QueryBuilder()
