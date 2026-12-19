@@ -239,3 +239,7 @@ app/src/main/java/io/github/toyota32k/boodroid/
 - [OkHttp](https://square.github.io/okhttp/)
 - [Room](https://developer.android.com/training/data-storage/room)
 - [ZXing Android Embedded](https://github.com/journeyapps/zxing-android-embedded) — QR code scanning
+
+## License
+
+BooDroid is released under the [Apache License 2.0](LICENSE).
