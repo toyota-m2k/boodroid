@@ -54,6 +54,7 @@ import io.github.toyota32k.lib.player.model.PlayerControllerModel.WindowMode
 import io.github.toyota32k.lib.player.model.PlaylistPlayerModel
 import io.github.toyota32k.logger.UtLog
 import io.github.toyota32k.utils.android.CompatBackKeyDispatcher
+import io.github.toyota32k.utils.gesture.Direction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
@@ -149,7 +150,7 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
                 BooPlayer(
                     model = controlPanelModel,
                     onLongPress = { selectSecureMode() },
-                    onFlickVertical = { down -> onFlickVertical(down) },
+                    onFlickVertical = { direction -> onFlickVertical(direction) },
                 )
             }
         }
@@ -194,11 +195,11 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
      * プレーヤー上の上下フリック
      * 下向き：通常 → 全画面、上向き：全画面 → 通常（従来の UtScaleGestureManager の onFlickVertical と同じ）
      */
-    private fun onFlickVertical(down: Boolean) {
+    private fun onFlickVertical(direction: Direction) {
         val mode = controlPanelModel.windowMode.value
         when {
-            mode == WindowMode.FULLSCREEN && !down -> controlPanelModel.setWindowMode(WindowMode.NORMAL)
-            mode == WindowMode.NORMAL && down -> controlPanelModel.setWindowMode(WindowMode.FULLSCREEN)
+            mode == WindowMode.FULLSCREEN && direction == Direction.Start -> controlPanelModel.setWindowMode(WindowMode.NORMAL)
+            mode == WindowMode.NORMAL && direction == Direction.End -> controlPanelModel.setWindowMode(WindowMode.FULLSCREEN)
             else -> {}
         }
     }
