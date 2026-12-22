@@ -1,0 +1,152 @@
+# BooDroid MediaLibraryService 移行設計相談
+
+対象リポジトリ:
+https://github.com/toyota-m2k/boodroid.git
+
+ローカルフォルダ：
+C:\dev\android\boodroid
+
+制約事項
+
+まずは、実装方針の相談・検討、設計だけを行います。
+実装の変更は行わないでください。
+
+目的:
+
+最終目的は、このアプリを、Android Auto に対応することですが、
+先ず最初の段階として、現在の playback 基盤を:
+
+* PlayerNotificationService
+* PlayerNotificationManager
+
+ベースから、
+
+* MediaLibraryService
+* MediaLibrarySession
+* Media3 標準 notification
+
+ベースへ移行したい。
+
+Android Auto 対応へ自然につながる設計を目指しますが、現時点では
+* Android Auto browse tree は実装しない
+* Android Auto 対応はまだ始めない
+
+段階的移行として:
+
+Step 1:
+既存バックグラウンド再生を
+MediaLibraryService ベースへ移行
+
+Step 2:
+既存スマホ UI から再生可能にする
+
+Step 3:
+通知
+lockscreen
+Bluetooth headset
+バックグラウンド再生
+resume playback
+を確認
+
+---
+
+# 現状
+
+Media3 ExoPlayer 使用済み。
+ただし、実装上は、自家製ライブラリ C:\dev\android\android-media-player 経由で、ExoPlayer を使用しています。
+
+現在は:
+
+class PlayerNotificationService : Service()
+
+foregroundServiceType="mediaPlayback"
+
+PlayerNotificationManager を利用している。
+
+MediaSessionService / MediaLibraryService は未使用。
+
+---
+
+# Offline モード
+
+OfflineManager#getOfflineVideos()
+
+で:
+
+List<CachedVideoItem>
+
+を取得可能。
+
+CachedVideoItem:
+
+* id : String
+* name : String
+* file : File
+
+DB OrderBy 済み。
+
+---
+
+# 参考情報：　Android Auto 最終構想
+
+最終的には:
+
+class BooPlaybackService : MediaLibraryService()
+
+へ統合したい。
+
+責務:
+
+* ExoPlayer
+* MediaLibrarySession
+* Media3 notification
+* background playback
+* Android Auto browse tree
+* offline playback queue
+
+---
+
+# Android Auto browse tree（将来実装）
+
+ROOT
+├─ シャッフル再生
+├─ 順番に再生
+└─ 曲一覧
+├─ Page 1
+├─ Page 2
+└─ ...
+
+ただし今回は:
+
+* browse tree は未実装
+* playback service 移行のみ
+
+---
+
+# 相談したいこと
+
+1.PlayerNotificationService からMediaLibraryService へ移行する最小構成
+
+2.既存 ExoPlayer 管理をどう移行するか
+
+3.MediaLibrarySession の基本構成
+
+4.Media3 notification の管理方法
+
+5.既存 Activity / UI から:
+
+* MediaController 接続
+* 再生制御
+  へ移行する構成
+
+6.foreground service lifecycle の扱い
+
+7. 段階的移行で壊れにくい構成
+
+8. 最終的な Android Auto 対応へ自然につながる設計
+
+# ゴール・期待する成果物
+
+- 具体的な実装に移行するための Codex または Claude Code に提示可能なプロンプト
+- 引き続き Android Auto 対応の設計に着手するためのスレッド引継ぎ用プロンプト
+
