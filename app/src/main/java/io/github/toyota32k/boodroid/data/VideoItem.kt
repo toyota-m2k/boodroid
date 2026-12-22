@@ -1,5 +1,6 @@
 package io.github.toyota32k.boodroid.data
 
+import io.github.toyota32k.boodroid.auth.Authentication.Companion.logger
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
 import io.github.toyota32k.lib.player.model.IChapter
 import io.github.toyota32k.lib.player.model.IChapterList
@@ -56,7 +57,7 @@ class VideoItem private constructor (j: JSONObject, val chapterRetriever: (suspe
     // region IMediaSourcePreparer
     override suspend fun onSourceLoading(): Boolean {
         if (!AppViewModel.instance.needAuth) return true
-
+        logger.debug()
         return AppViewModel.instance.authentication.authenticate(false)
     }
 

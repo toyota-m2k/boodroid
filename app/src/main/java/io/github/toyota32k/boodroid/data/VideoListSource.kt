@@ -1,5 +1,6 @@
 package io.github.toyota32k.boodroid.data
 
+import io.github.toyota32k.boodroid.auth.Authentication.Companion.logger
 import io.github.toyota32k.boodroid.common.toIterable
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
 import io.github.toyota32k.lib.player.model.IChapter
@@ -106,6 +107,8 @@ class VideoListSource(val list:List<IMediaSourceWithChapter>, val modifiedDate:L
 
         suspend fun retrieve(date:Long=0L): VideoListSource? {
             if(!AppViewModel.instance.settings.isValid) return null
+
+            logger.debug()
             if(!AppViewModel.instance.authentication.authenticate()) return null
             val url = AppViewModel.url.list(date)
             val req = Request.Builder()
