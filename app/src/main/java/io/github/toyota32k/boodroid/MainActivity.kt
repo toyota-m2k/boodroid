@@ -32,6 +32,8 @@ import io.github.toyota32k.binder.textBinding
 import io.github.toyota32k.binder.visibilityBinding
 import io.github.toyota32k.boodroid.common.compatGetParcelableExtra
 import io.github.toyota32k.boodroid.common.compatRegisterReceiver
+import io.github.toyota32k.boodroid.compose.BooPlayer
+import io.github.toyota32k.boodroid.compose.BooTheme
 import io.github.toyota32k.boodroid.data.WhatsNewModel
 import io.github.toyota32k.boodroid.databinding.ActivityMainBinding
 import io.github.toyota32k.boodroid.databinding.PanelVideoListBinding
@@ -52,8 +54,6 @@ import io.github.toyota32k.lib.player.model.PlayerControllerModel.WindowMode
 import io.github.toyota32k.lib.player.model.PlaylistPlayerModel
 import io.github.toyota32k.logger.UtLog
 import io.github.toyota32k.utils.android.CompatBackKeyDispatcher
-import io.github.toyota32k.utils.gesture.Direction
-import io.github.toyota32k.utils.gesture.UtScaleGestureManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
@@ -82,7 +82,6 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
     private val Configuration.isLandscape : Boolean
         get() = this.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    private lateinit var gestureManager: UtScaleGestureManager
 
     /**
      * 普通のActivityなら、onCreate()の中で setContentViewしてバインドするが、PinPをサポートするために、
@@ -142,7 +141,18 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
             .visibilityBinding(controls.titleText, appViewModel.showTitleOnScreen)
             .textBinding(controls.titleText, playerModel.currentSource.map { it?.name ?: ""})
             .visibilityBinding(controls.privacyGuard, viewModel.privacyGuard)
-        controls.videoViewer.bindViewModel(controlPanelModel, binder)
+
+        // プレーヤー：Compose 版（android-media-player-compose）
+        // タップ・ダブルタップ・長押し・上下フリックの扱いは、従来の UtScaleGestureManager と同じ。
+        controls.videoViewer.setContent {
+            BooTheme {
+                BooPlayer(
+                    model = controlPanelModel,
+                    onLongPress = { selectSecureMode() },
+                    onFlickVertical = { down -> onFlickVertical(down) },
+                )
+            }
+        }
 
         when(controlPanelModel.windowMode.value) {
             WindowMode.FULLSCREEN -> layoutForFullscreen()
@@ -178,27 +188,19 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
 //            }
 //        }
 
-        // Gesture / Scaling
-        gestureManager = UtScaleGestureManager(this.applicationContext, enableDoubleTap = true, controls.videoViewer.manipulationTarget, minScale = 1f)
-            .setup(this) {
-                onTap {
-                    playerModel.togglePlay()
-                }
-                onLongTap {
-                    selectSecureMode()
-                }
-                onDoubleTap {
-                    gestureManager.agent.resetScrollAndScale()
-                }
-                onFlickVertical { event->
-                    val mode = controlPanelModel.windowMode.value
-                    when {
-                        mode == WindowMode.FULLSCREEN && event.direction== Direction.Start -> controlPanelModel.setWindowMode(WindowMode.NORMAL)
-                        mode == WindowMode.NORMAL && event.direction == Direction.End -> controlPanelModel.setWindowMode(WindowMode.FULLSCREEN)
-                        else -> { logger.error("unexpected state on windowMode.") }
-                    }
-                }
-            }
+    }
+
+    /**
+     * プレーヤー上の上下フリック
+     * 下向き：通常 → 全画面、上向き：全画面 → 通常（従来の UtScaleGestureManager の onFlickVertical と同じ）
+     */
+    private fun onFlickVertical(down: Boolean) {
+        val mode = controlPanelModel.windowMode.value
+        when {
+            mode == WindowMode.FULLSCREEN && !down -> controlPanelModel.setWindowMode(WindowMode.NORMAL)
+            mode == WindowMode.NORMAL && down -> controlPanelModel.setWindowMode(WindowMode.FULLSCREEN)
+            else -> {}
+        }
     }
 
 //    private var updatingTheme:Boolean = false
