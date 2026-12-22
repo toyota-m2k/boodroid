@@ -68,7 +68,7 @@ BooDroid は、宅内 LAN 上のメディアサーバーから動画・音楽・
 | アプリ | プラットフォーム | 内容 |
 | --- | --- | --- |
 | [ButlerDeck](https://github.com/toyota-m2k/boo-win/blob/main/README.ja.md) | Windows | Windows 版プレーヤー。配信するメディアファイルの簡単な編集機能つき |
-| [BooTauri2](https://github.com/toyota-m2k/boo-tauri2) | Mac / iOS | クロスプラットフォーム版プレーヤー |
+| [BooTauri2](https://github.com/toyota-m2k/boo-tauri2) | Windows / Mac / iOS / Android | クロスプラットフォーム版プレーヤー（Experimental） |
 
 ## 動作環境
 

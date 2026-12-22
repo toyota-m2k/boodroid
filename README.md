@@ -68,7 +68,7 @@ The available features depend on the server. BooDroid asks the server what it su
 | App | Platform | Description |
 | --- | --- | --- |
 | [ButlerDeck](https://github.com/toyota-m2k/boo-win) | Windows | Player for Windows, with simple editing of the media files to be served |
-| [BooTauri2](https://github.com/toyota-m2k/boo-tauri2) | Mac / iOS | Cross-platform player |
+| [BooTauri2](https://github.com/toyota-m2k/boo-tauri2) | Windows / Mac / iOS / Android | Cross-platform player (experimental) |
 
 ## Requirements
 
