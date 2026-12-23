@@ -17,7 +17,12 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.ui.platform.ComposeView
+import io.github.toyota32k.compose.dialog.UtComposeDialogHost
 import androidx.activity.enableEdgeToEdge
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
@@ -79,6 +84,38 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
     private lateinit var controls: ActivityMainBinding
     private lateinit var panel: PanelVideoListBinding
 
+    /**
+     * Compose 版ダイアログ（android-compose-dialog）のホスト。
+     * 画面（controls.root）は回転時に作り直すが、ホストは作り直さないよう、
+     * 外側の FrameLayout に、画面の上に重ねて置いておく。
+     * （android-dialog からの移行中の措置。画面が Compose になったら setContent { UtComposeDialogHost { … } } にする。）
+     */
+    private val rootFrame: FrameLayout by lazy { FrameLayout(this) }
+    private val dialogHostView: ComposeView by lazy {
+        ComposeView(this).apply {
+            // 画面（controls.root）にもインセットが届くよう、ここでは消費しない
+            consumeWindowInsets = false
+            setContent {
+                BooTheme {
+                    UtComposeDialogHost {}
+                }
+            }
+        }
+    }
+    private var currentRoot: View? = null
+
+    private fun setRootView(root: View) {
+        currentRoot?.let { rootFrame.removeView(it) }
+        rootFrame.addView(root, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        currentRoot = root
+        if (dialogHostView.parent == null) {
+            rootFrame.addView(dialogHostView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        if (rootFrame.parent == null) {
+            setContentView(rootFrame)
+        }
+    }
+
     private var landscape:Boolean? = null
     private val Configuration.isLandscape : Boolean
         get() = this.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -97,7 +134,7 @@ class MainActivity : UtMortalActivity(), IUtActivityBrokerStoreProvider {
 
         controls = ActivityMainBinding.inflate(layoutInflater)
         panel = PanelVideoListBinding.bind(controls.videoListPanel)
-        setContentView(controls.root)
+        setRootView(controls.root)
 
         binder.reset()
         binder.owner(this)
