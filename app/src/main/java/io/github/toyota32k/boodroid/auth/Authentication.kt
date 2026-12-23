@@ -1,19 +1,12 @@
 package io.github.toyota32k.boodroid.auth
 
 import io.github.toyota32k.boodroid.BooApplication
-import io.github.toyota32k.boodroid.MainActivity
+import io.github.toyota32k.boodroid.R
 import io.github.toyota32k.boodroid.auth.HashUtils.encodeBase64
 import io.github.toyota32k.boodroid.auth.HashUtils.encodeHex
 import io.github.toyota32k.boodroid.data.NetClient
 import io.github.toyota32k.boodroid.dialog.PasswordDialog
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
-import io.github.toyota32k.dialog.UtDialogHelper
-import io.github.toyota32k.dialog.UtDialogHostManager
-import io.github.toyota32k.dialog.task.UtImmortalTask
-import io.github.toyota32k.dialog.task.UtImmortalTaskManager
-import io.github.toyota32k.dialog.task.createViewModel
-import io.github.toyota32k.dialog.task.withActivity
-import io.github.toyota32k.dialog.task.withOwner
 import io.github.toyota32k.logger.UtLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -130,32 +123,7 @@ class Authentication {
         if(!AppViewModel.instance.needAuth) return true
         if(!force && checkAuthToken()) return true
 
-        val tag = "Authentication.authenticate"
-        return try {
-            UtImmortalTask.awaitTaskResult(tag) {
-                createViewModel<PasswordDialog.PasswordViewModel> {
-                    authentication = this@Authentication
-                }
-                showDialog(taskName) { PasswordDialog() }.status.ok
-            }
-        } catch(e: IllegalStateException) {
-            if (e.message?.startsWith("task already running")==true) {
-                UtImmortalTaskManager.mortalInstanceSource.withOwner { owner->
-                    val activity = owner.asActivity()
-                    if (activity!=null) {
-                        val dlg = UtDialogHelper.findDialog(activity, tag)
-                        if (dlg !=null) {
-                            logger.warn("previous PasswordDialog remains in hidden.")
-                            dlg.cancel()
-                        }
-                    }
-                }
-            }
-            false
-        } catch(e: Throwable) {
-            logger.error(e)
-            false
-        }
+        return PasswordDialog.show(this, BooApplication.instance.getString(R.string.password))
     }
 
     private val mutex = Mutex()

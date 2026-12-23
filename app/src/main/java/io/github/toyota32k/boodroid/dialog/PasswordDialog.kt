@@ -1,116 +1,150 @@
 package io.github.toyota32k.boodroid.dialog
 
-import android.content.Context
-import android.os.Bundle
-import android.util.TypedValue
-import android.view.View
-import androidx.annotation.AttrRes
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.viewModelScope
-import io.github.toyota32k.binder.BoolConvert
-import io.github.toyota32k.binder.VisibilityBinding
-import io.github.toyota32k.binder.command.LiteUnitCommand
-import io.github.toyota32k.binder.command.ReliableCommand
-import io.github.toyota32k.binder.command.bindCommand
-import io.github.toyota32k.binder.editTextBinding
-import io.github.toyota32k.binder.enableBinding
-import io.github.toyota32k.binder.textBinding
-import io.github.toyota32k.binder.visibilityBinding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.toyota32k.boodroid.BooApplication
 import io.github.toyota32k.boodroid.R
 import io.github.toyota32k.boodroid.auth.Authentication
-import io.github.toyota32k.boodroid.databinding.DialogPasswordBinding
-import io.github.toyota32k.dialog.UtDialog
-import io.github.toyota32k.dialog.UtDialogEx
-import io.github.toyota32k.dialog.task.UtDialogViewModel
-import io.github.toyota32k.dialog.task.getViewModel
-import kotlinx.coroutines.flow.Flow
+import io.github.toyota32k.compose.dialog.UtComposeDialog
+import io.github.toyota32k.compose.dialog.UtComposeTask
+import io.github.toyota32k.compose.dialog.UtComposeTaskViewModel
+import io.github.toyota32k.compose.dialog.UtGuardColor
+import io.github.toyota32k.compose.dialog.UtTaskBusyException
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 
-class PasswordDialog : UtDialogEx() {
-    class PasswordViewModel : UtDialogViewModel() {
+/**
+ * パスワードを入力して認証するダイアログ（Compose 版）。
+ * Done で認証し、成功したら閉じる。失敗したらメッセージを出して入力を続ける。
+ */
+class PasswordDialog(title: String) : UtComposeDialog() {
+    class PasswordViewModel : UtComposeTaskViewModel() {
         lateinit var authentication: Authentication
         val password = MutableStateFlow("")
         val message = MutableStateFlow("")
-        val ready : Flow<Boolean> = password.map { it.isNotEmpty() }
         val busy = MutableStateFlow(false)
 
-        val complete = ReliableCommand<Boolean>()
-        val commandCheck = LiteUnitCommand {
+        /** 認証する。成功なら true */
+        suspend fun check(): Boolean {
             busy.value = true
-            viewModelScope.launch {
-                try {
-                    if(authentication.authWithPassword(password.value)) {
-                        complete.invoke(true)
-                    }
+            return try {
+                if (authentication.authWithPassword(password.value)) {
+                    true
+                } else {
                     message.value = "Try again ..."
-                } catch(e:Throwable) {
-                    message.value = "Fatal Error."
-                } finally {
-                    busy.value = false
+                    false
                 }
+            } catch (e: Throwable) {
+                BooApplication.logger.error(e)
+                message.value = "Fatal Error."
+                false
+            } finally {
+                busy.value = false
             }
         }
-
-//        companion object {
-//            fun create(taskName:String, authentication: Authentication): PasswordViewModel {
-//                return UtImmortalTaskManager.taskOf(taskName)?.task?.createViewModel<PasswordViewModel>()?.apply { this.authentication = authentication } ?: throw IllegalStateException("no task")
-//            }
-//
-//            fun instanceFor(dlg: PasswordDialog): PasswordViewModel {
-//                return ViewModelProvider(dlg.immortalTaskContext, ViewModelProvider.NewInstanceFactory())[PasswordViewModel::class.java]
-//            }
-//        }
     }
 
-//    private fun Context.resolveThemeColor(@AttrRes attr: Int): Int {
-//        val typedValue = TypedValue()
-//        val found = theme.resolveAttribute(attr, typedValue, true)
-//        if (!found) {
-//            logger.error("no attribute: $attr")
-//            return 0
-//        }
-//
-//        return if (typedValue.resourceId != 0) {
-//            ContextCompat.getColor(this, typedValue.resourceId)
-//        } else {
-//            typedValue.data
-//        }
-//    }
+    companion object {
+        private const val TASK_NAME = "Authentication.authenticate"
 
-    override fun preCreateBodyView() {
+        /**
+         * パスワードダイアログを出して認証する。
+         * @return 認証できたら true、キャンセルされたら（またはエラーなら）false
+         */
+        suspend fun show(authentication: Authentication, title: String): Boolean {
+            return try {
+                UtComposeTask.awaitResult(TASK_NAME) {
+                    createViewModel<PasswordViewModel>().authentication = authentication
+                    showDialog(PasswordDialog(title)).status.ok
+                }
+            } catch (e: UtTaskBusyException) {
+                // 表示中にもう一度呼ばれた（一覧の取得と withAuth が重なったなど）。後から来たほうは認証しなかったことにする（以前と同じ）
+                BooApplication.logger.warn("password dialog is already shown.")
+                false
+            } catch (e: Throwable) {
+                BooApplication.logger.error(e)
+                false
+            }
+        }
+    }
+
+    init {
+        this.title = title
         leftButtonType = ButtonType.CANCEL
         rightButtonType = ButtonType.DONE
-        title = requireActivity().getString(R.string.password)
         gravityOption = GravityOption.CENTER
         widthOption = WidthOption.LIMIT(400)
         heightOption = HeightOption.COMPACT
-        guardColor = GuardColor.THEME_DIM //CUSTOM(requireContext().resolveThemeColor(com.google.android.material.R.attr.colorSurface))
-        enableFocusManagement()
-            .setInitialFocus(R.id.password)
-            .register(R.id.password)
+        guardColor = UtGuardColor.THEME_DIM
     }
 
-    lateinit var controls: DialogPasswordBinding
-    private val viewModel: PasswordViewModel by lazy { getViewModel<PasswordViewModel>() }
+    override suspend fun confirmToCompletePositive(): Boolean {
+        return owner.createViewModel<PasswordViewModel>().check()
+    }
 
-    override fun createBodyView(savedInstanceState: Bundle?, inflater: IViewInflater): View {
-        controls = DialogPasswordBinding.inflate(inflater.layoutInflater)
-        binder
-            .owner(this)
-            .editTextBinding(controls.password, viewModel.password)
-            .textBinding(controls.message, viewModel.message)
-            .visibilityBinding(bodyGuardView, viewModel.busy, BoolConvert.Straight, VisibilityBinding.HiddenMode.HideByGone)
-            .visibilityBinding(progressRingOnTitleBar, viewModel.busy, BoolConvert.Straight, VisibilityBinding.HiddenMode.HideByGone)
-            .visibilityBinding(controls.message, viewModel.message.map{ it.isNotEmpty() },BoolConvert.Straight, VisibilityBinding.HiddenMode.HideByGone)
-            .enableBinding(rightButton, viewModel.ready.combine(viewModel.busy){ready,busy->ready&&!busy})
-            .enableBinding(leftButton, viewModel.busy, BoolConvert.Inverse)
-            .bindCommand(viewModel.complete,  leftButton, false)    // cancel
-            .bindCommand(viewModel.commandCheck, rightButton)   // done
-            .bindCommand(viewModel.commandCheck, controls.password)
-            .bindCommand(viewModel.complete) { if(it) onPositive() else onNegative() }
-        return controls.root
+    @Composable
+    override fun Content() {
+        val vm = viewModel<PasswordViewModel>()
+        val password by vm.password.collectAsState()
+        val message by vm.message.collectAsState()
+        // SideEffect の中だけで読む値は、by で受けると変化を購読できない（再コンポーズされない）ので、ここで読む
+        val busy = vm.busy.collectAsState().value
+        SideEffect {
+            bodyGuardVisible = busy
+            progressOnTitleBar = busy
+            leftButtonEnabled = !busy
+            rightButtonEnabled = !busy && password.isNotEmpty()
+        }
+
+        var visible by rememberSaveable { mutableStateOf(false) }
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+        Column(Modifier.padding(horizontal = 22.dp, vertical = 22.dp)) {
+            OutlinedTextField(
+                value = password,
+                onValueChange = { vm.password.value = it },
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                label = { Text(stringResource(R.string.password_hint)) },
+                singleLine = true,
+                visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (password.isNotEmpty() && !busy) onPositive() }),
+                trailingIcon = {
+                    IconButton(onClick = { visible = !visible }) {
+                        Icon(painterResource(if (visible) R.drawable.ic_visibility_off else R.drawable.ic_visibility), contentDescription = null)
+                    }
+                },
+            )
+            if (message.isNotEmpty()) {
+                Text(message, Modifier.padding(top = 10.dp))
+            }
+        }
     }
 }
