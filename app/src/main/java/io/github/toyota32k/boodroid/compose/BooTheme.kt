@@ -1,85 +1,27 @@
 package io.github.toyota32k.boodroid.compose
 
-import android.content.Context
-import android.util.TypedValue
-import androidx.annotation.AttrRes
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ColorScheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
-import androidx.appcompat.R as AppCompatR
-import com.google.android.material.R as MaterialR
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import io.github.toyota32k.boodroid.viewmodel.AppViewModel
+import io.github.toyota32k.compose.themes.UtTheme
 
 /**
- * Compose Material 3 theme of BooDroid.
+ * アプリのテーマ。環境設定で選ばれたテーマ・コントラスト・昼夜に従い、設定が変わるとすぐに反映する。
  *
- * The XML theme of an Activity is selected at runtime (Settings.applyTheme: BaseTheme, DynamicTheme, theme overlays
- * of the themes library, day/night), so the color scheme is not a fixed palette: it is read from the theme of the
- * current context. Attributes the theme does not define keep the Material 3 defaults. Typography and shapes are the
- * Compose defaults (the XML themes do not override them).
+ * ウィンドウの背景（XML のテーマ）は端末の昼夜に従うので、ステータスバーの下なども含めて、画面全体に背景色を塗る。
  */
 @Composable
 fun BooTheme(content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    val dark = isSystemInDarkTheme()
-    val colorScheme = remember(context, configuration, dark) {
-        context.colorSchemeFromTheme(if (dark) darkColorScheme() else lightColorScheme())
-    }
-    MaterialTheme(colorScheme = colorScheme, content = content)
-}
-
-private fun Context.colorSchemeFromTheme(base: ColorScheme): ColorScheme = base.copy(
-    primary = themeColor(AppCompatR.attr.colorPrimary) ?: base.primary,
-    onPrimary = themeColor(MaterialR.attr.colorOnPrimary) ?: base.onPrimary,
-    primaryContainer = themeColor(MaterialR.attr.colorPrimaryContainer) ?: base.primaryContainer,
-    onPrimaryContainer = themeColor(MaterialR.attr.colorOnPrimaryContainer) ?: base.onPrimaryContainer,
-    inversePrimary = themeColor(MaterialR.attr.colorPrimaryInverse) ?: base.inversePrimary,
-    secondary = themeColor(MaterialR.attr.colorSecondary) ?: base.secondary,
-    onSecondary = themeColor(MaterialR.attr.colorOnSecondary) ?: base.onSecondary,
-    secondaryContainer = themeColor(MaterialR.attr.colorSecondaryContainer) ?: base.secondaryContainer,
-    onSecondaryContainer = themeColor(MaterialR.attr.colorOnSecondaryContainer) ?: base.onSecondaryContainer,
-    tertiary = themeColor(MaterialR.attr.colorTertiary) ?: base.tertiary,
-    onTertiary = themeColor(MaterialR.attr.colorOnTertiary) ?: base.onTertiary,
-    tertiaryContainer = themeColor(MaterialR.attr.colorTertiaryContainer) ?: base.tertiaryContainer,
-    onTertiaryContainer = themeColor(MaterialR.attr.colorOnTertiaryContainer) ?: base.onTertiaryContainer,
-    background = themeColor(android.R.attr.colorBackground) ?: base.background,
-    onBackground = themeColor(MaterialR.attr.colorOnBackground) ?: base.onBackground,
-    surface = themeColor(MaterialR.attr.colorSurface) ?: base.surface,
-    onSurface = themeColor(MaterialR.attr.colorOnSurface) ?: base.onSurface,
-    surfaceVariant = themeColor(MaterialR.attr.colorSurfaceVariant) ?: base.surfaceVariant,
-    onSurfaceVariant = themeColor(MaterialR.attr.colorOnSurfaceVariant) ?: base.onSurfaceVariant,
-    inverseSurface = themeColor(MaterialR.attr.colorSurfaceInverse) ?: base.inverseSurface,
-    inverseOnSurface = themeColor(MaterialR.attr.colorOnSurfaceInverse) ?: base.inverseOnSurface,
-    error = themeColor(AppCompatR.attr.colorError) ?: base.error,
-    onError = themeColor(MaterialR.attr.colorOnError) ?: base.onError,
-    errorContainer = themeColor(MaterialR.attr.colorErrorContainer) ?: base.errorContainer,
-    onErrorContainer = themeColor(MaterialR.attr.colorOnErrorContainer) ?: base.onErrorContainer,
-    outline = themeColor(MaterialR.attr.colorOutline) ?: base.outline,
-    outlineVariant = themeColor(MaterialR.attr.colorOutlineVariant) ?: base.outlineVariant,
-    surfaceBright = themeColor(MaterialR.attr.colorSurfaceBright) ?: base.surfaceBright,
-    surfaceDim = themeColor(MaterialR.attr.colorSurfaceDim) ?: base.surfaceDim,
-    surfaceContainerLowest = themeColor(MaterialR.attr.colorSurfaceContainerLowest) ?: base.surfaceContainerLowest,
-    surfaceContainerLow = themeColor(MaterialR.attr.colorSurfaceContainerLow) ?: base.surfaceContainerLow,
-    surfaceContainer = themeColor(MaterialR.attr.colorSurfaceContainer) ?: base.surfaceContainer,
-    surfaceContainerHigh = themeColor(MaterialR.attr.colorSurfaceContainerHigh) ?: base.surfaceContainerHigh,
-    surfaceContainerHighest = themeColor(MaterialR.attr.colorSurfaceContainerHighest) ?: base.surfaceContainerHighest,
-)
-
-/** Color of a theme attribute, or null when the theme does not define it. */
-private fun Context.themeColor(@AttrRes attr: Int): Color? {
-    val value = TypedValue()
-    if (!theme.resolveAttribute(attr, value, true)) return null
-    return when {
-        value.type in TypedValue.TYPE_FIRST_COLOR_INT..TypedValue.TYPE_LAST_COLOR_INT -> Color(value.data)
-        value.resourceId != 0 -> Color(ContextCompat.getColor(this, value.resourceId))
-        else -> null
+    val settings by AppViewModel.instance.settingsFlow.collectAsState()
+    UtTheme(settings.themeSettings) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            content()
+        }
     }
 }

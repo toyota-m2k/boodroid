@@ -37,21 +37,22 @@ import io.github.toyota32k.boodroid.viewmodel.AppViewModel
 import io.github.toyota32k.compose.dialog.UtComposeDialog
 import io.github.toyota32k.compose.dialog.UtComposeTask
 import io.github.toyota32k.compose.dialog.UtComposeTaskViewModel
-import io.github.toyota32k.lib.themes.BuiltInThemeList
-import io.github.toyota32k.lib.themes.ContrastLevel
-import io.github.toyota32k.lib.themes.NightMode
+import io.github.toyota32k.compose.themes.BuiltInThemes
+import io.github.toyota32k.compose.themes.ContrastLevel
+import io.github.toyota32k.compose.themes.NightMode
+import io.github.toyota32k.compose.themes.ThemeSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * 環境設定ダイアログ（Compose 版）
- * テーマの変更は、AppViewModel.themeSettings を監視している MainActivity が反映する。
+ * テーマの変更は、AppViewModel.settingsFlow を監視している BooTheme が反映する。
  */
 class PreferencesDialog : UtComposeDialog() {
     class PreferencesViewModel : UtComposeTaskViewModel() {
         private val settings = AppViewModel.instance.settings
-        val dayNightMode = MutableStateFlow(settings.nightMode)
-        val themeData = MutableStateFlow(settings.themeData)
-        val contrastLevel = MutableStateFlow(settings.contrastLevel)
+        val dayNightMode = MutableStateFlow(settings.themeSettings.nightMode)
+        val theme = MutableStateFlow(settings.themeSettings.theme)
+        val contrastLevel = MutableStateFlow(settings.themeSettings.contrast)
         val showTitleOnScreen = MutableStateFlow(settings.showTitleOnScreen)
         val loopPlayback = MutableStateFlow(settings.loopPlayback)
         /** 入力中の文字列（空のこともある） */
@@ -60,9 +61,7 @@ class PreferencesDialog : UtComposeDialog() {
         fun save() {
             val current = AppViewModel.instance.settings
             Settings(current,
-                nightMode = dayNightMode.value,
-                themeData = themeData.value,
-                contrastLevel = contrastLevel.value,
+                themeSettings = ThemeSettings(theme.value, contrastLevel.value, dayNightMode.value),
                 showTitleOnScreen = showTitleOnScreen.value,
                 loopPlayback = loopPlayback.value,
                 slideInterval = slideInterval.value.toIntOrNull() ?: current.slideInterval)
@@ -107,7 +106,7 @@ class PreferencesDialog : UtComposeDialog() {
             Group(R.string.color_variation_title) {
                 Dropdown(R.string.day_night_hint, NightMode.entries, vm.dayNightMode) { it.toString() }
                 Dropdown(R.string.color_contrast_hint, ContrastLevel.entries, vm.contrastLevel) { it.toString() }
-                Dropdown(R.string.theme_hint, BuiltInThemeList.themes, vm.themeData) { it.label }
+                Dropdown(R.string.theme_hint, BuiltInThemes.all, vm.theme) { it.name }
             }
         }
     }

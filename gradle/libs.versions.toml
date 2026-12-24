@@ -12,8 +12,6 @@ composeBom = "2026.12.00"
 
 # libraries
 coreKtx = "1.19.1"
-appcompat = "1.8.0"
-material = "1.14.0"
 okhttp = "5.5.1"
 coroutinesCore = "1.11.0"
 coroutinesAndroid = "1.11.0"
@@ -29,7 +27,7 @@ androidLogger = "2.3.4"
 androidUtilities = "4.18.1"
 androidComposeDialog = "0.1.1"
 androidComposeUtil = "0.1.0"
-androidThemes = "0.0.5"
+androidComposeThemes = "0.1.0"
 androidMediaPlayer = "5.1.0"
 preferenceKtx = "1.2.1"
 roomRuntime = "2.8.5"
@@ -42,8 +40,6 @@ androidx-preference-ktx = { module = "androidx.preference:preference-ktx", versi
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "roomRuntime" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "roomRuntime" }
 core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
-material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp-coroutines = { group = "com.squareup.okhttp3", name = "okhttp-coroutines", version.ref = "okhttp" }
 coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutinesCore" }
@@ -55,7 +51,7 @@ media3-datasource-okhttp = { group = "androidx.media3", name = "media3-datasourc
 android-utilities = { group = "com.github.toyota-m2k", name = "android-utilities", version.ref = "androidUtilities" }
 android-compose-dialog = { group = "com.github.toyota-m2k", name = "android-compose-dialog", version.ref = "androidComposeDialog" }
 android-compose-util = { group = "com.github.toyota-m2k", name = "android-compose-util", version.ref = "androidComposeUtil" }
-android-themes = { module = "com.github.toyota-m2k:android-themes", version.ref = "androidThemes" }
+android-compose-themes = { group = "com.github.toyota-m2k", name = "android-compose-themes", version.ref = "androidComposeThemes" }
 android-media-player-compose = { group = "com.github.toyota-m2k.android-media-player", name="android-media-player-compose", version.ref = "androidMediaPlayer" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }

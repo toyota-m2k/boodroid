@@ -234,7 +234,7 @@ app/src/main/java/io/github/toyota32k/boodroid/
 ## 主なライブラリ
 
 - [android-media-player](https://github.com/toyota-m2k/android-media-player) — プレーヤー本体とコントロールパネル
-- [android-dialog](https://github.com/toyota-m2k/android-dialog) / [android-binding](https://github.com/toyota-m2k/android-binding) / [android-utilities](https://github.com/toyota-m2k/android-utilities) / [android-viewex](https://github.com/toyota-m2k/android-viewex) / [android-themes](https://github.com/toyota-m2k/android-themes) / [android-logger](https://github.com/toyota-m2k/android-logger)
+- [android-compose-dialog](https://github.com/toyota-m2k/android-compose-dialog) / [android-compose-themes](https://github.com/toyota-m2k/android-compose-themes) / [android-compose-util](https://github.com/toyota-m2k/android-compose-util) / [android-utilities](https://github.com/toyota-m2k/android-utilities) / [android-logger](https://github.com/toyota-m2k/android-logger)
 - [AndroidX Media3（ExoPlayer）](https://developer.android.com/media/media3)
 - [OkHttp](https://square.github.io/okhttp/)
 - [Room](https://developer.android.com/training/data-storage/room)

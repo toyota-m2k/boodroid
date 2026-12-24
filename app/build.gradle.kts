@@ -69,8 +69,6 @@ kotlin {
 
 dependencies {
     implementation(libs.core.ktx)
-    implementation(libs.appcompat)
-    implementation(libs.material)
     implementation(libs.androidx.preference.ktx)
 
     implementation(libs.androidx.room.runtime)
@@ -95,7 +93,7 @@ dependencies {
     implementation(libs.android.utilities)
     implementation(libs.android.compose.dialog)
     implementation(libs.android.compose.util)
-    implementation(libs.android.themes)
+    implementation(libs.android.compose.themes)
     implementation(libs.android.media.player.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

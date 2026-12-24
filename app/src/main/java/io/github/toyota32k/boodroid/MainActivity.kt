@@ -15,12 +15,12 @@ import android.os.Bundle
 import android.util.Rational
 import android.view.KeyEvent
 import android.view.WindowManager
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.net.toUri
@@ -40,7 +40,6 @@ import io.github.toyota32k.compose.dialog.showYesNoMessageBox
 import io.github.toyota32k.lib.player.model.PlayerControllerModel
 import io.github.toyota32k.lib.player.model.PlayerControllerModel.WindowMode
 import io.github.toyota32k.lib.player.model.PlaylistPlayerModel
-import io.github.toyota32k.lib.themes.ThemeDelegate
 import io.github.toyota32k.logger.UtLog
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.launchIn
@@ -52,7 +51,7 @@ import kotlinx.coroutines.flow.onEach
  * PinP をサポートするため、AndroidManifest の configChanges で、回転しても作り直されないようにしている。
  * 縦横のレイアウトの切り替えは、MainScreen（Compose）が行う。
  */
-class MainActivity : AppCompatActivity() {
+class MainActivity : ComponentActivity() {
     private val logger = UtLog("Main", BooApplication.logger)
     private val viewModel :MainViewModel by lazy { MainViewModel.instanceFor(this) }
     private val appViewModel:AppViewModel by lazy { AppViewModel.instance }
@@ -62,7 +61,6 @@ class MainActivity : AppCompatActivity() {
     private val mediaSession by lazy { MediaSession(this, "Boo") }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        appViewModel.settings.applyTheme(this, ThemeDelegate.ApplyMode.IMMEDIATE)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
@@ -80,11 +78,6 @@ class MainActivity : AppCompatActivity() {
         // 認証が必要なサーバーでは、画面のキャプチャを禁止する
         appViewModel.capability
             .onEach { cap -> setSecureMode(cap.needAuth) }
-            .launchIn(lifecycleScope)
-
-        // 設定でテーマが変更されたら反映する（変更がなければ何も起きない）
-        appViewModel.settingsFlow
-            .onEach { it.applyTheme(this, ThemeDelegate.ApplyMode.RECREATE) }
             .launchIn(lifecycleScope)
 
         controlPanelModel.windowMode
