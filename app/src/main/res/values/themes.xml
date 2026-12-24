@@ -1,16 +1,4 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="BaseTheme" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="windowActionBar">false</item>
-        <item name="windowNoTitle">true</item>
-        <item name="android:colorControlHighlight">?attr/colorPrimaryVariant</item>
-        <item name="ampPanelBackgroundColor">@color/surface_70</item>
-    </style>
-
-    <style name="DynamicTheme" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar">
-        <item name="windowActionBar">false</item>
-        <item name="windowNoTitle">true</item>
-        <item name="android:colorControlHighlight">?attr/colorPrimaryVariant</item>
-        <item name="ampPanelBackgroundColor">@color/surface_70</item>
-    </style>
+<resources>
+    <!-- Compose の描画が始まるまでの背景。画面の色は BooTheme（Compose）が決める。 -->
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>

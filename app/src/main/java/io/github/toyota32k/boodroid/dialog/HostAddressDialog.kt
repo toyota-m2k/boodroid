@@ -2,45 +2,57 @@ package io.github.toyota32k.boodroid.dialog
 
 import android.Manifest
 import android.os.Build
-import android.os.Bundle
-import android.view.View
-import androidx.lifecycle.viewModelScope
-import io.github.toyota32k.binder.VisibilityBinding
-import io.github.toyota32k.binder.checkBinding
-import io.github.toyota32k.binder.combinatorialVisibilityBinding
-import io.github.toyota32k.binder.command.LiteCommand
-import io.github.toyota32k.binder.command.LiteUnitCommand
-import io.github.toyota32k.binder.command.bindCommand
-import io.github.toyota32k.binder.editTextBinding
-import io.github.toyota32k.binder.list.ObservableList
-import io.github.toyota32k.binder.recyclerViewBindingEx
-import io.github.toyota32k.binder.visibilityBinding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.toyota32k.boodroid.BooApplication
-import io.github.toyota32k.boodroid.MainActivity
 import io.github.toyota32k.boodroid.R
+import io.github.toyota32k.boodroid.compose.LabeledCheckbox
 import io.github.toyota32k.boodroid.data.BooTubeDiscovery
 import io.github.toyota32k.boodroid.data.HostAddressEntity
-import io.github.toyota32k.boodroid.databinding.DialogHostAddressBinding
-import io.github.toyota32k.boodroid.databinding.ListItemDiscoveredServerBinding
-import io.github.toyota32k.dialog.UtDialogEx
-import io.github.toyota32k.dialog.task.UtDialogViewModel
-import io.github.toyota32k.dialog.task.UtImmortalTask
-import io.github.toyota32k.dialog.task.createViewModel
-import io.github.toyota32k.dialog.task.getViewModel
-import io.github.toyota32k.dialog.task.showConfirmMessageBox
-import io.github.toyota32k.dialog.task.withActivity
-import kotlinx.coroutines.CoroutineScope
+import io.github.toyota32k.compose.dialog.UtComposeDialog
+import io.github.toyota32k.compose.dialog.UtComposeTask
+import io.github.toyota32k.compose.dialog.UtComposeTaskViewModel
+import io.github.toyota32k.compose.dialog.UtGuardColor
+import io.github.toyota32k.compose.dialog.requestPermission
+import io.github.toyota32k.compose.dialog.showConfirmMessageBox
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.StateFlow
 
-class HostAddressDialog : UtDialogEx() {
-    class HostAddressDialogViewModel : UtDialogViewModel() {
+/**
+ * ホスト（BooTube サーバー）のアドレスを入力するダイアログ（Compose 版）。
+ * mDNS で見つけたサーバーから選ぶこともできる。
+ */
+class HostAddressDialog : UtComposeDialog() {
+    class HostAddressDialogViewModel : UtComposeTaskViewModel() {
         val name = MutableStateFlow("")
         val address = MutableStateFlow("")
         val isHttps = MutableStateFlow(false)
 
+        /** mDNS で発見したサーバー由来のメタ情報 */
         data class DiscoveredHostInfo(
             val serviceName: String,
             val fingerprint: String? = null,
@@ -57,41 +69,9 @@ class HostAddressDialog : UtDialogEx() {
 
         private var selectedHost: DiscoveredHostInfo? = null
 
-        class DiscoveryModel {
-//            // mDNS で発見したサーバ由来のメタ情報。手入力に切替えたら null/false にリセットされる。
-//            var serviceName: String? = null
-//            var fingerprint: String? = null
-//            var isHttps: Boolean = false
-//            var hostname: String? = null
-
-            // RecyclerView 用の発見リスト本体
-            val discoveredServers = ObservableList<BooTubeDiscovery.DiscoveredServer>()
-
-            // 「Searching…」の出し分け用 (ObservableList を Flow 化するのは骨が折れるので別管理)
-            val hasDiscoveries = MutableStateFlow(false)
-
-            // BooTubeDiscovery のラッパ。ダイアログ表示中だけ start/stop。
-            private var discovery: BooTubeDiscovery? = null
-
-            fun start(scope: CoroutineScope) {
-                if (discovery != null) return
-                val ctx = BooApplication.instance.applicationContext
-                val d = BooTubeDiscovery(ctx)
-                discovery = d
-                d.services.onEach { list ->
-                    discoveredServers.replace(list)
-                    hasDiscoveries.value = list.isNotEmpty()
-                }.launchIn(scope)
-                d.start()
-            }
-
-            fun stop() {
-                discovery?.stop()
-                discovery = null
-            }
-        }
-
-        val discoveryModel = DiscoveryModel()
+        private val discovery = BooTubeDiscovery(BooApplication.instance.applicationContext)
+        val discoveredServers: StateFlow<List<BooTubeDiscovery.DiscoveredServer>> get() = discovery.services
+        val discovering = MutableStateFlow(false)
 
         fun toHostAddressEntity(): HostAddressEntity {
             return HostAddressEntity(
@@ -101,8 +81,9 @@ class HostAddressDialog : UtDialogEx() {
                 fingerprint = selectedHost?.fingerprint,
                 isHttps = selectedHost?.isHttps ?: isHttps.value,
                 hostname = selectedHost?.hostname,
-                )
+            )
         }
+
         fun applyHostAddressEntity(src: HostAddressEntity?) {
             if (src==null) return
             name.value = src.name
@@ -119,121 +100,138 @@ class HostAddressDialog : UtDialogEx() {
             selectedHost = DiscoveredHostInfo(server.serviceName, server.fingerprint, server.isHttps, server.hostname)
         }
 
-        /** 手入力で address を編集された場合は mDNS メタ情報を持ち越さない。 */
-        fun resetDiscoveryMeta() {
-            selectedHost = null
+        /**
+         * address が手で書き換えられた。
+         * mDNS の検索中なら、発見元の serviceName と無関係な host を指定された可能性があるので、
+         * 発見済みのサーバーと一致しなければメタ情報を捨てる。
+         */
+        fun editAddress(newAddress: String) {
+            if (newAddress == address.value) return
+            address.value = newAddress
+            if (discovering.value && discoveredServers.value.none { "${it.host}:${it.port}" == newAddress }) {
+                selectedHost = null
+            }
         }
 
-        val discovering = MutableStateFlow<Boolean>(false)
-        val commandDiscover = LiteUnitCommand {
-            UtImmortalTask.launchTask {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
-                    val permitted = withActivity<MainActivity, Boolean> { activity ->
-                        activity.activityBrokers.permissionBroker.requestPermission(Manifest.permission.ACCESS_LOCAL_NETWORK)
-                    }
-                    if (!permitted) {
-                        logger.warn("ACCESS_LOCAL_NETWORK permission denied. mDNS discovery cannot be performed.")
-                        showConfirmMessageBox("mDNS", "ACCESS_LOCAL_NETWORK permission denied. mDNS discovery cannot be performed.")
-                        return@launchTask
+        /** HTTPS を使うかどうかが手で切り替えられた。発見時の情報より、ユーザーの指定を優先する。 */
+        fun editHttps(value: Boolean) {
+            isHttps.value = value
+            selectedHost = selectedHost?.copy(isHttps = value)
+        }
 
-                    }
+        /** （開始されていなければ）mDNS の検索を始める */
+        fun discover() {
+            launchSubTask {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN && !requestPermission(Manifest.permission.ACCESS_LOCAL_NETWORK)) {
+                    BooApplication.logger.warn(PERMISSION_DENIED)
+                    showConfirmMessageBox("mDNS", PERMISSION_DENIED)
+                    return@launchSubTask
                 }
-                // （開始されていなければ）mDNSの検索を開始する
                 if (!discovering.value) {
-                    // ユーザが address を手で書き換えたら mDNS メタを破棄する
-                    // (発見元の serviceName と無関係な host を指定された可能性があるため)
-                    address.onEach { newAddr ->
-                        val matched = discoveryModel.discoveredServers.any {
-                            "${it.host}:${it.port}" == newAddr
-                        }
-                        if (!matched) resetDiscoveryMeta()
-                    }.launchIn(viewModelScope)
-
                     discovering.value = true
-                    discoveryModel.start(viewModelScope)
+                    discovery.start()
                 }
             }
         }
 
         override fun onCleared() {
-//            super.onCleared()
-            discoveryModel.stop()
+            discovery.stop()
+            super.onCleared()
         }
     }
 
     companion object {
-        suspend fun getHostAddress(initialHost: HostAddressEntity?): HostAddressEntity? {
-            return UtImmortalTask.awaitTaskResultCatching(HostAddressDialog::class.java.name, null) {
-                val vm = createViewModel<HostAddressDialogViewModel> {
-                    applyHostAddressEntity(initialHost)
-                }
-                if (showDialog(taskName) { HostAddressDialog() }.status.ok) {
-                    vm.toHostAddressEntity()
-                 } else null
+        private const val PERMISSION_DENIED = "ACCESS_LOCAL_NETWORK permission denied. mDNS discovery cannot be performed."
+
+        /**
+         * ダイアログを開いて、入力されたホストを返す。キャンセルされたら null。
+         * @param task 呼び出し元のダイアログのタスク（このサブタスクとして開く）
+         */
+        suspend fun getHostAddress(task: UtComposeTask, initialHost: HostAddressEntity?): HostAddressEntity? {
+            return task.awaitSubTask {
+                val vm = createViewModel<HostAddressDialogViewModel>().apply { applyHostAddressEntity(initialHost) }
+                if (showDialog(HostAddressDialog()).status.ok) vm.toHostAddressEntity() else null
             }
         }
     }
 
-    private val viewModel by lazy { getViewModel<HostAddressDialogViewModel>() }
-    private lateinit var controls: DialogHostAddressBinding
-
-    override fun preCreateBodyView() {
+    init {
         draggable = true
-        guardColor = GuardColor.DIM
+        guardColor = UtGuardColor.DIM
         widthOption = WidthOption.LIMIT(400)
         heightOption = HeightOption.AUTO_SCROLL
         gravityOption = GravityOption.CENTER
         leftButtonType = ButtonType.CANCEL
         rightButtonType = ButtonType.OK
-        title = getString(R.string.host_addr_label)
+        title = BooApplication.instance.getString(R.string.host_addr_label)
     }
 
-    override fun createBodyView(savedInstanceState: Bundle?, inflater: IViewInflater): View {
-        return DialogHostAddressBinding.inflate(inflater.layoutInflater).apply {
-            controls = this
-            val owner = requireActivity()
-            binder
-                .owner(owner)
-                .editTextBinding(hostName, viewModel.name)
-                .editTextBinding(hostAddress, viewModel.address)
-                .checkBinding(sslCheckbox, viewModel.isHttps)
-                .dialogRightButtonEnable(viewModel.address.map { it.isNotBlank() })
-                .bindCommand(viewModel.commandDiscover, discoverButton)
-                .combinatorialVisibilityBinding(viewModel.discovering) {
-                    inverseGone(discoverButton)
-                    straightGone(discoverResultLabel)
-                    straightGone(discoverResult)
+    @Composable
+    override fun Content() {
+        val vm = viewModel<HostAddressDialogViewModel>()
+        val name by vm.name.collectAsState()
+        val address = vm.address.collectAsState().value
+        val isHttps by vm.isHttps.collectAsState()
+        val discovering by vm.discovering.collectAsState()
+        SideEffect { rightButtonEnabled = address.isNotBlank() }
+
+        Column(Modifier.fillMaxWidth()) {
+            if (discovering) {
+                DiscoveredServers(vm)
+            } else {
+                Button(onClick = vm::discover) { Text(stringResource(R.string.discover_servers)) }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            OutlinedTextField(
+                value = address,
+                onValueChange = vm::editAddress,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(stringResource(R.string.host_address_label)) },
+                placeholder = { Text(stringResource(R.string.host_hint)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+            )
+            OutlinedTextField(
+                value = name,
+                onValueChange = { vm.name.value = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(stringResource(R.string.host_name_label)) },
+                placeholder = { Text(stringResource(R.string.name_hint)) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            )
+            LabeledCheckbox(stringResource(R.string.use_https), isHttps, vm::editHttps, Modifier.fillMaxWidth())
+        }
+    }
+
+    @Composable
+    private fun DiscoveredServers(vm: HostAddressDialogViewModel) {
+        val servers by vm.discoveredServers.collectAsState()
+        Text(stringResource(R.string.discovered_servers_label), fontWeight = FontWeight.Bold)
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = 60.dp, max = 160.dp).verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (servers.isEmpty()) {
+                Text(stringResource(R.string.no_servers_discovered), Modifier.padding(20.dp))
+            }
+            servers.forEach { server ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { vm.selectDiscovered(server) }.padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(server.serviceName, fontWeight = FontWeight.Bold)
+                        val endpoint = "${server.host}:${server.port}"
+                        // hostname があれば「TOYOTA-PC.local (192.168.0.153:3501)」形式
+                        Text(
+                            if (server.hostname.isNullOrEmpty()) endpoint else "${server.hostname} ($endpoint)",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Text(if (server.isHttps) "HTTPS" else "HTTP", style = MaterialTheme.typography.labelSmall)
                 }
-                .visibilityBinding(
-                    emptyDiscoveryLabel,
-                    viewModel.discoveryModel.hasDiscoveries.map { !it },
-                    hiddenMode = VisibilityBinding.HiddenMode.HideByGone
-                )
-                .recyclerViewBindingEx(discoveredList) {
-                    options(
-                        list = viewModel.discoveryModel.discoveredServers,
-                        inflater = ListItemDiscoveredServerBinding::inflate,
-                        bindView = { itemControls, itemBinder, _, server ->
-                            itemControls.discoveredNameText.text = server.serviceName
-                            // hostname があれば「TOYOTA-PC.local (192.168.0.153:3501)」形式
-                            itemControls.discoveredAddressText.text =
-                                if (!server.hostname.isNullOrEmpty())
-                                    "${server.hostname} (${server.host}:${server.port})"
-                                else
-                                    "${server.host}:${server.port}"
-                            itemControls.httpsBadge.text = if (server.isHttps) "HTTPS" else "HTTP"
-                            itemBinder.reset()
-                            itemBinder.owner(owner)
-                                .bindCommand(
-                                    LiteCommand<BooTubeDiscovery.DiscoveredServer> {
-                                        viewModel.selectDiscovered(it)
-                                    },
-                                    itemControls.discoveredItemContainer,
-                                    server,
-                                )
-                        },
-                    )
-                }
-        }.root
+            }
+        }
     }
 }

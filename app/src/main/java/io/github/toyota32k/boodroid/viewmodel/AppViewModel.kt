@@ -4,7 +4,6 @@ package io.github.toyota32k.boodroid.viewmodel
 
 import android.Manifest
 import android.content.Intent
-import android.graphics.Bitmap
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -12,11 +11,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
-import io.github.toyota32k.binder.command.LiteCommand
-import io.github.toyota32k.binder.command.LiteUnitCommand
-import io.github.toyota32k.binder.list.ObservableList
 import io.github.toyota32k.boodroid.BooApplication
-import io.github.toyota32k.boodroid.MainActivity
 import io.github.toyota32k.boodroid.WallpaperActivity
 import io.github.toyota32k.boodroid.auth.Authentication
 import io.github.toyota32k.boodroid.common.IUtPropertyHost
@@ -31,13 +26,10 @@ import io.github.toyota32k.boodroid.data.Settings
 import io.github.toyota32k.boodroid.data.VideoItemFilter
 import io.github.toyota32k.boodroid.data.VideoListSource
 import io.github.toyota32k.boodroid.dialog.HostSettingsDialog
-import io.github.toyota32k.boodroid.dialog.PreferencesDialog
-import io.github.toyota32k.dialog.task.UtImmortalTask
-import io.github.toyota32k.dialog.task.createViewModel
-import io.github.toyota32k.dialog.task.withActivity
+import io.github.toyota32k.compose.dialog.UtComposeTask
+import io.github.toyota32k.compose.dialog.requestPermission
 import io.github.toyota32k.lib.player.model.IMediaFeed
 import io.github.toyota32k.lib.player.model.IMediaSource
-import io.github.toyota32k.lib.player.model.IMediaSourceWithChapter
 import io.github.toyota32k.lib.player.model.PhotoSizeOption
 import io.github.toyota32k.lib.player.model.PhotoViewerOption
 import io.github.toyota32k.lib.player.model.PlayerControllerModel
@@ -47,10 +39,13 @@ import io.github.toyota32k.utils.IUtPropOwner
 import io.github.toyota32k.utils.UtResetableValue
 import io.github.toyota32k.utils.android.RefBitmap
 import io.github.toyota32k.utils.android.RefBitmapHolder
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -60,7 +55,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import kotlin.time.Duration.Companion.seconds
 
 interface IURLResolver {
     val auth:String
@@ -123,16 +117,11 @@ class AppViewModel: ViewModel(), IUtPropertyHost {
             // active host (mDNS 経由で発見されたエントリ) の IP/port 変動を常時追跡する。
             // viewModelScope はアプリ存続中ずっと生きるので、実質アプリ起動中のバックグラウンド常駐。
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
-                UtImmortalTask.launchTask {
-                    val permitted = withActivity<MainActivity, Boolean> { activity ->
-                        val r = activity.activityBrokers.permissionBroker.requestPermission(Manifest.permission.ACCESS_LOCAL_NETWORK)
-                        if(!r) {
-                            logger.debug("ACCESS_LOCAL_NETWORK permission denied.")
-                        }
-                        r
-                    }
-                    if(permitted) {
+                UtComposeTask.launch("localNetworkPermission") {
+                    if(requestPermission(Manifest.permission.ACCESS_LOCAL_NETWORK)) {
                         ActiveHostTracker.start(viewModelScope)
+                    } else {
+                        logger.debug("ACCESS_LOCAL_NETWORK permission denied.")
                     }
                 }
             }
@@ -165,41 +154,18 @@ class AppViewModel: ViewModel(), IUtPropertyHost {
         override fun previous() {
             listSource.mutable.value.previous()
         }
-        val videoList = ObservableList<IMediaSourceWithChapter>()
-
-        fun setVideoListSource(v:VideoListSource?) {
-            videoList.clear()
-            if(v!=null && v.list.isNotEmpty()) {
-                videoList.addAll(v.list)
-            }
-            mediaFeed.listSource.mutable.value = v ?: VideoListSource.empty
-        }
     }
 
     private val mediaFeed = MediaFeed()
-    val videoList:ObservableList<IMediaSourceWithChapter>
-        get() = mediaFeed.videoList
+    val videoListSourceFlow: StateFlow<VideoListSource>
+        get() = mediaFeed.listSource
     var videoListSource: VideoListSource?
         get() = mediaFeed.listSource.value
-        set(v) { mediaFeed.setVideoListSource(v) }
+        set(v) { mediaFeed.listSource.mutable.value = v ?: VideoListSource.empty }
     val currentSource:StateFlow<IMediaSource?>
         get() = mediaFeed.currentSource
 
     // endregion
-
-    private suspend fun saveImageAsFile(activity:MainActivity, bitmap:Bitmap, fileName:String) {
-        val uri = activity.activityBrokers.createFilePicker.selectFile(fileName, "image/jpeg")
-        if(uri!=null) {
-            try {
-                activity.contentResolver.openOutputStream(uri)?.use {
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, 100, it)
-                    it.flush()
-                }
-            } catch(e:Exception) {
-                logger.error(e)
-            }
-        }
-    }
 
     var wallpaperSourceBitmap:RefBitmap? by RefBitmapHolder()
 
@@ -210,15 +176,13 @@ class AppViewModel: ViewModel(), IUtPropertyHost {
         controlPanelModelSource.withModel {
             it.playerModel.pause()
         }
-        UtImmortalTask.launchTask("snapshot") {
-            wallpaperSourceBitmap = bitmap
-            withOwner {
-                val activity = it.asActivity() as? MainActivity ?: return@withOwner
-                activity.startActivity(
-                    Intent(activity, WallpaperActivity::class.java).putExtra(Intent.EXTRA_TEXT,fileName)
-                )
-            }
-        }
+        wallpaperSourceBitmap = bitmap
+        val app = BooApplication.instance
+        app.startActivity(
+            Intent(app, WallpaperActivity::class.java)
+                .putExtra(Intent.EXTRA_TEXT, fileName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 
     /**
@@ -385,11 +349,11 @@ class AppViewModel: ViewModel(), IUtPropertyHost {
     /**
      * 設定ダイアログを開く
      */
-    val hostSettingsCommand = LiteUnitCommand {
-        UtImmortalTask.launchTask("settings") {
+    fun openHostSettings() {
+        UtComposeTask.launch("settings") {
             val playing = storeCurrentPlayingInfo(pause=true)
-            createViewModel<HostSettingsViewModel> { prepare() }
-            if (!showDialog(taskName) { HostSettingsDialog() }.status.ok) {
+            createViewModel<HostSettingsViewModel>().prepare()
+            if (!showDialog(HostSettingsDialog()).status.ok) {
                 // ホスト選択がキャンセルされたときは、再生状態を復元する
                 if (playing) {
                     controlPanelModelSource.withModel {
@@ -400,18 +364,18 @@ class AppViewModel: ViewModel(), IUtPropertyHost {
         }
     }
 
-    val preferencesCommand = LiteUnitCommand {
-        PreferencesDialog.show()
-    }
-
     /**
-     * サーバーの設定などが変更され、動画リストの更新が必要になったことを知らせるイベント
-     * args: manualRefresh:Boolean
+     * サーバーの設定などが変更され、動画リストの更新が必要になったことを知らせるイベント（MainViewModel が受け取る）
+     * 値は manualRefresh:Boolean
      * - false: Settings変更後の更新：無条件にリストの再取得を行う
      * - true: リフレッシュボタン押下時の更新： サーバーエラーが起きていたら設定画面を開く。エラーが起きていなければリストの再取得を行う
-     *      *
      */
-    val refreshCommand = LiteCommand<Boolean>()
+    private val _refreshEvent = MutableSharedFlow<Boolean>(extraBufferCapacity = 8)
+    val refreshEvent: SharedFlow<Boolean> = _refreshEvent
+
+    fun requestRefresh(manualRefresh:Boolean) {
+        _refreshEvent.tryEmit(manualRefresh)
+    }
 
     /**
      * 環境設定
@@ -424,16 +388,20 @@ class AppViewModel: ViewModel(), IUtPropertyHost {
             if (urlChanged || o.offlineMode != v.offlineMode) {
                 offlineMode = if (urlChanged) false else v.offlineMode
             }
+            settingsFlow.mutable.value = v
             showTitleOnScreen.mutable.value = v.showTitleOnScreen
             controlPanelModelSource.withModel { vm->
                 vm.playerModel.setPhotoViewerOption(PhotoViewerOption(isEnabled = true, slideShowDuration = v.slideInterval.seconds, sizeOption = PhotoSizeOption.LimitByScreen))
             }
         }
 
+    /** 環境設定の変更を監視するための Flow（テーマの反映に使う） */
+    val settingsFlow: StateFlow<Settings> = MutableStateFlow(settings)
+
     fun changeSettings(settings:Settings, needRefresh:Boolean) {
         this.settings = settings
         if (needRefresh) {
-            refreshCommand.invoke(false)
+            requestRefresh(false)
         }
     }
 
@@ -474,12 +442,12 @@ class AppViewModel: ViewModel(), IUtPropertyHost {
      */
     fun updateOfflineMode(mode:Boolean, filter:Boolean, updateList:Boolean, preferAudio:Boolean) {
         if(settings.offlineMode != mode || settings.offlineFilter != filter || settings.preferAudioOnOfflineMode != preferAudio) {
-            // モードが変更になった場合、Settings.save() --> AppViewModel#settings のセッターで refresh コマンドが呼ばれる
+            // モードが変更になった場合、Settings.save() --> AppViewModel#settings のセッターで requestRefresh が呼ばれる
             AppViewModel.instance.storeCurrentPlayingInfo(false)
             Settings(settings, offlineMode = mode, offlineFilter = filter, preferAudioOnOfflineMode = preferAudio).save(BooApplication.instance.applicationContext, needRefresh = true)
         } else if(mode && updateList) {
             // オフラインモードのまま変わらない場合、リストが更新された時は、明示的にrefreshする
-            refreshCommand.invoke(false)
+            requestRefresh(false)
         }
     }
 

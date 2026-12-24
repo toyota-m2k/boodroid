@@ -14,7 +14,10 @@ import io.github.toyota32k.boodroid.viewmodel.AppViewModel
 import io.github.toyota32k.lib.player.model.IPlayerModel
 import io.github.toyota32k.lib.player.model.PlayerControllerModel
 import io.github.toyota32k.logger.UtLog
-import io.github.toyota32k.lib.player.model.associateNotificationManager
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 
 /**
  * 端末スリープ中でも、バックグラウンドで再生を続けられるようにするためのサービスクラス
@@ -29,6 +32,7 @@ import io.github.toyota32k.lib.player.model.associateNotificationManager
 class PlayerNotificationService : Service() {
     private lateinit var playerNotificationManager: PlayerNotificationManager
 
+    private val scope = MainScope()
     private var controlPanelModel: PlayerControllerModel? = null
     private val playerModel:IPlayerModel? get() = controlPanelModel?.playerModel
 
@@ -127,7 +131,10 @@ class PlayerNotificationService : Service() {
             .build()
 
         //attach player to playerNotificationManager
-        playerModel?.associateNotificationManager(playerNotificationManager)
+        // killPlayer() / revivePlayer() で Player が作り直されても、追従させる
+        playerModel?.exoPlayer
+            ?.onEach { playerNotificationManager.setPlayer(it) }
+            ?.launchIn(scope)
 
 //        terminator.onEach {
 //            if(it) {
@@ -150,6 +157,7 @@ class PlayerNotificationService : Service() {
     // detach player
     override fun onDestroy() {
         logger.debug()
+        scope.cancel()
         if(controlPanelModel!=null) {
             AppViewModel.instance.controlPanelModelSource.release(controlPanelModel!!)
             controlPanelModel = null

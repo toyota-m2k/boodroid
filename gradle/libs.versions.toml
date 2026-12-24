@@ -5,19 +5,18 @@ androidGradlePlugin = "9.5.3"
 # https://github.com/google/ksp/releases で確認する。
 # ↑は ksp 1.x の時代のルールらしい。2.x以降は、kotlinのバージョンへには依存しなくなった模様。
 ksp = "2.3.11"
+# Compose compiler plugin。AGP 9.5.3 組み込みの KGP (2.2.10) と一致させる必要がある。
+kotlinCompose = "2.2.10"
+# 2026.12.00 (Compose 1.13) は compileSdk 37.1 以上を要求する（app の compileSdk は minorApiLevel = 1 で指定）。
+composeBom = "2026.12.00"
 
 # libraries
 coreKtx = "1.19.1"
-appcompat = "1.8.0"
-constraintLayout = "2.2.2"
-material = "1.14.0"
 okhttp = "5.5.1"
 coroutinesCore = "1.11.0"
 coroutinesAndroid = "1.11.0"
-lifecycleExtensions = "2.2.0"
 lifecycleViewModelKtx = "2.11.1"
 lifecycleRuntimeKtx = "2.11.1"
-lifecycleLiveDataKtx = "2.11.1"
 media3Exoplayer = "1.11.1"
 media3Ui = "1.11.1"
 junit = "4.13.2"
@@ -26,13 +25,11 @@ espressoCore = "3.7.0"
 
 androidLogger = "2.3.4"
 androidUtilities = "4.18.1"
-androidBinding = "1.16.3"
-androidDialog = "7.4.2"
-androidThemes = "0.0.5"
-androidViewEx = "1.3.0"
-androidMediaPlayer = "5.0.0"
+androidComposeDialog = "0.1.1"
+androidComposeUtil = "0.1.0"
+androidComposeThemes = "0.1.0"
+androidMediaPlayer = "5.2.0"
 preferenceKtx = "1.2.1"
-recyclerview = "1.4.0"
 roomRuntime = "2.8.5"
 activity = "1.13.0"
 zxingAndroidEmbedded = "4.3.0"
@@ -40,29 +37,26 @@ zxingAndroidEmbedded = "4.3.0"
 [libraries]
 androidx-media3-common = { module = "androidx.media3:media3-common", version.ref = "media3Exoplayer" }
 androidx-preference-ktx = { module = "androidx.preference:preference-ktx", version.ref = "preferenceKtx" }
-androidx-recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "recyclerview" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "roomRuntime" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "roomRuntime" }
 core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintLayout" }
-material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp-coroutines = { group = "com.squareup.okhttp3", name = "okhttp-coroutines", version.ref = "okhttp" }
 coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutinesCore" }
 coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutinesAndroid" }
-lifecycle-extensions = { group = "androidx.lifecycle", name = "lifecycle-extensions", version.ref = "lifecycleExtensions" }
 lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycleViewModelKtx" }
 lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
-lifecycle-livedata-ktx = { group = "androidx.lifecycle", name = "lifecycle-livedata-ktx", version.ref = "lifecycleLiveDataKtx" }
 media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3Ui" }
 media3-datasource-okhttp = { group = "androidx.media3", name = "media3-datasource-okhttp", version.ref = "media3Exoplayer" }
 android-utilities = { group = "com.github.toyota-m2k", name = "android-utilities", version.ref = "androidUtilities" }
-android-binding = { group = "com.github.toyota-m2k", name = "android-binding", version.ref = "androidBinding" }
-android-dialog = { group = "com.github.toyota-m2k", name = "android-dialog", version.ref = "androidDialog" }
-android-themes = { module = "com.github.toyota-m2k:android-themes", version.ref = "androidThemes" }
-android-viewex = { group = "com.github.toyota-m2k", name = "android-viewex", version.ref = "androidViewEx" }
-android-media-player = { group = "com.github.toyota-m2k.android-media-player", name="android-media-player", version.ref = "androidMediaPlayer" }
+android-compose-dialog = { group = "com.github.toyota-m2k", name = "android-compose-dialog", version.ref = "androidComposeDialog" }
+android-compose-util = { group = "com.github.toyota-m2k", name = "android-compose-util", version.ref = "androidComposeUtil" }
+android-compose-themes = { group = "com.github.toyota-m2k", name = "android-compose-themes", version.ref = "androidComposeThemes" }
+android-media-player-compose = { group = "com.github.toyota-m2k.android-media-player", name="android-media-player-compose", version.ref = "androidMediaPlayer" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 android-logger = { module = "com.github.toyota-m2k:android-logger", version.ref = "androidLogger" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
@@ -74,4 +68,5 @@ zxing-android-embedded = { module = "com.journeyapps:zxing-android-embedded", ve
 android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }
 android-library = { id = "com.android.library", version.ref = "androidGradlePlugin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlinCompose" }
 

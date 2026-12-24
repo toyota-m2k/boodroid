@@ -3,9 +3,6 @@ package io.github.toyota32k.boodroid.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import io.github.toyota32k.binder.Binder
-import io.github.toyota32k.binder.command.LiteUnitCommand
-import io.github.toyota32k.binder.list.ObservableList
 import io.github.toyota32k.boodroid.BooApplication
 import io.github.toyota32k.boodroid.MainActivity
 import io.github.toyota32k.boodroid.R
@@ -18,15 +15,19 @@ import io.github.toyota32k.boodroid.dialog.OfflineDialog
 import io.github.toyota32k.boodroid.dialog.VideoSelectDialog
 import io.github.toyota32k.boodroid.dialog.WhatsNewDialog
 import io.github.toyota32k.boodroid.offline.OfflineManager
-import io.github.toyota32k.dialog.task.UtImmortalTask
-import io.github.toyota32k.dialog.task.showConfirmMessageBox
+import io.github.toyota32k.compose.dialog.UtComposeTask
+import io.github.toyota32k.compose.dialog.showConfirmMessageBox
+import io.github.toyota32k.lib.player.model.IMediaSource
 import io.github.toyota32k.lib.player.model.PlayerControllerModel
 import io.github.toyota32k.logger.UtLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -40,13 +41,11 @@ class MainViewModel : ViewModel() {
         val logger = UtLog("MVM", BooApplication.logger)
     }
 
+    val whatsNew = WhatsNewModel()
+
     lateinit var controlPanelModel: PlayerControllerModel
     val playerModel get() = controlPanelModel.playerModel
     private val appViewModel: AppViewModel by lazy { AppViewModel.instance }
-
-    val setupOfflineModeCommand = LiteUnitCommand()
-
-    val selectOfflineVideoCommand = LiteUnitCommand()
 
 //    val syncCommandAvailable = appViewModel.capability.map { it.hasView }       // ヘッドレスサーバーに対しては、このコマンドは無意味
     val offlineModeAvailable = appViewModel.capability.map { !it.needAuth }     // 認証を要求するサーバーではオフラインモードは使えない
@@ -56,17 +55,18 @@ class MainViewModel : ViewModel() {
     }
 
     private var prepared = false
-    private val disposer = Binder()
 
     private fun prepare(@Suppress("UNUSED_PARAMETER") owner:MainActivity):MainViewModel {
         if(!prepared) {
             prepared = true
             controlPanelModel = appViewModel.controlPanelModelSource.fetch()
-            disposer.register(
-                appViewModel.refreshCommand.bindForever { viewModelScope.launch { refreshVideoList(it)} },
-                setupOfflineModeCommand.bindForever { setupOfflineMode() },
-                selectOfflineVideoCommand.bindForever { setupOfflineFilter() }
-            )
+            appViewModel.refreshEvent
+                .onEach { manualRefresh -> viewModelScope.launch { refreshVideoList(manualRefresh) } }
+                .launchIn(viewModelScope)
+            appViewModel.currentSource
+                .filterNotNull()
+                .onEach { onCurrentSourceChanged(it) }
+                .launchIn(viewModelScope)
             viewModelScope.launch { refreshVideoList(false) }
         }
         return this
@@ -76,9 +76,17 @@ class MainViewModel : ViewModel() {
 //        super.onCleared()
         if(prepared) {
             prepared = false
-            disposer.reset()
             AppViewModel.instance.controlPanelModelSource.release(controlPanelModel)
         }
+    }
+
+    /** 再生ターゲットが変わった */
+    private fun onCurrentSourceChanged(src: IMediaSource) {
+        if (src is VideoItem && src.isNew) {
+            src.isNew = false
+            whatsNew.resetOne(src.id)
+        }
+        appViewModel.storeCurrentPlayingInfo(pause = false)
     }
 
     // 通信中フラグ
@@ -137,10 +145,8 @@ class MainViewModel : ViewModel() {
                 serverAvailable = cap != null
                 appViewModel.setCapability(cap ?: ServerCapability.empty)
                 VideoListSource.retrieve()?.apply {
-                    if (whatsNew.hasNewItems.value) {
-                        for(v in whatsNew.whatsNewList.toList()) {
-                            (list.firstOrNull { it.id == v.id } as? VideoItem)?.isNew = true
-                        }
+                    for(v in whatsNew.whatsNewList.value) {
+                        (list.firstOrNull { it.id == v.id } as? VideoItem)?.isNew = true
                     }
                 }
             }
@@ -183,9 +189,8 @@ class MainViewModel : ViewModel() {
             } else this
         }
         if(list.isEmpty()) {
-            UtImmortalTask.launchTask("emptyOfflineMode") {
-                val context = BooApplication.instance
-                showConfirmMessageBox(context.getString(R.string.offline_mode), context.getString(R.string.offline_empty_list))
+            UtComposeTask.launch("emptyOfflineMode") {
+                showConfirmMessageBox(R.string.offline_mode, R.string.offline_empty_list)
             }
         }
 
@@ -198,8 +203,8 @@ class MainViewModel : ViewModel() {
     private suspend fun onItemListChanged(name:String):Long? {
         if (name!= AppViewModel.instance.settings.activeHost?.address) return null
         refreshVideoList(false)
-        if (!whatsNew.whatsNewList.isEmpty()) {
-            WhatsNewDialog.showDialog(this)
+        if (whatsNew.whatsNewList.value.isNotEmpty()) {
+            WhatsNewDialog.show(whatsNew)
         }
         return AppViewModel.instance.videoListSource?.modifiedDate
     }
@@ -214,7 +219,7 @@ class MainViewModel : ViewModel() {
             refreshVideoListFromLocal()
         } else {
             if(!serverAvailable && manualRefresh) {
-                AppViewModel.instance.hostSettingsCommand.invoke()
+                AppViewModel.instance.openHostSettings()
             } else {
                 refreshVideoListFromServer()
             }
@@ -268,7 +273,7 @@ class MainViewModel : ViewModel() {
     /**
      * オフラインモードの設定
      */
-    private fun setupOfflineMode() {
+    fun setupOfflineMode() {
         playerModel.pause()
         val list:List<VideoItem>? =if(!AppViewModel.instance.offlineMode) {
             @Suppress("UNCHECKED_CAST")
@@ -278,16 +283,10 @@ class MainViewModel : ViewModel() {
     }
 
     /**
-     *
+     * オフラインモードで再生する動画の選択
      */
-    private fun setupOfflineFilter() {
+    fun setupOfflineFilter() {
         playerModel.pause()
         VideoSelectDialog.setupOfflineVideoFilter()
     }
-
-    // region What's new!
-    val whatsNew = WhatsNewModel()
-
-    // endregion
-
 }

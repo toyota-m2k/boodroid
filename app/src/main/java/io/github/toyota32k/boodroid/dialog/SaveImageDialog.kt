@@ -1,26 +1,30 @@
 package io.github.toyota32k.boodroid.dialog
 
-import android.os.Bundle
-import android.view.View
-import io.github.toyota32k.binder.checkBinding
-import io.github.toyota32k.boodroid.databinding.DialogSaveImageBinding
-import io.github.toyota32k.dialog.UtDialogEx
-import io.github.toyota32k.dialog.task.UtDialogViewModel
-import io.github.toyota32k.dialog.task.getViewModel
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.toyota32k.boodroid.R
+import io.github.toyota32k.boodroid.compose.LabeledCheckbox
+import io.github.toyota32k.compose.dialog.UtComposeDialog
+import io.github.toyota32k.compose.dialog.UtComposeTaskViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
 
-class SaveImageDialog : UtDialogEx() {
-    class SaveImageViewModel : UtDialogViewModel() {
+/**
+ * スナップショットをどうするか（ファイルに保存・壁紙に設定）を選ぶダイアログ（Compose 版）
+ */
+class SaveImageDialog : UtComposeDialog() {
+    class SaveImageViewModel : UtComposeTaskViewModel() {
         val saveAsFile = MutableStateFlow(false)
         val setWallpaper = MutableStateFlow(false)
-        val isReady = combine(saveAsFile, setWallpaper) { s, w -> s || w }
     }
 
-    lateinit var controls: DialogSaveImageBinding
-    private val viewModel: SaveImageViewModel by lazy { getViewModel<SaveImageViewModel>() }
-
-    override fun preCreateBodyView() {
+    init {
         leftButtonType = ButtonType.CANCEL
         rightButtonType = ButtonType.DONE
         title = "Snapshot"
@@ -29,16 +33,16 @@ class SaveImageDialog : UtDialogEx() {
         heightOption = HeightOption.COMPACT
     }
 
-    override fun createBodyView(
-        savedInstanceState: Bundle?,
-        inflater: IViewInflater
-    ): View {
-        controls = DialogSaveImageBinding.inflate(inflater.layoutInflater)
-        binder
-            .owner(this)
-            .checkBinding(controls.saveAsFile, viewModel.saveAsFile)
-            .checkBinding(controls.setWallpaper, viewModel.setWallpaper)
-            .dialogRightButtonEnable(viewModel.isReady)
-        return controls.root
+    @Composable
+    override fun Content() {
+        val vm = viewModel<SaveImageViewModel>()
+        val saveAsFile = vm.saveAsFile.collectAsState().value
+        val setWallpaper = vm.setWallpaper.collectAsState().value
+        SideEffect { rightButtonEnabled = saveAsFile || setWallpaper }
+
+        Column(Modifier.padding(30.dp)) {
+            LabeledCheckbox(stringResource(R.string.save_as_file), saveAsFile, { vm.saveAsFile.value = it })
+            LabeledCheckbox(stringResource(R.string.wallpaper), setWallpaper, { vm.setWallpaper.value = it })
+        }
     }
 }

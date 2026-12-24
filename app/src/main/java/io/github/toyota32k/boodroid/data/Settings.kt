@@ -2,17 +2,15 @@ package io.github.toyota32k.boodroid.data
 
 import android.content.Context
 import androidx.core.content.edit
-import androidx.fragment.app.FragmentActivity
 import androidx.preference.PreferenceManager
 import io.github.toyota32k.boodroid.BooApplication
 import io.github.toyota32k.boodroid.common.safeGetString
 import io.github.toyota32k.boodroid.common.toIterable
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
-import io.github.toyota32k.lib.themes.BuiltInThemeList
-import io.github.toyota32k.lib.themes.ContrastLevel
-import io.github.toyota32k.lib.themes.NightMode
-import io.github.toyota32k.lib.themes.ThemeData
-import io.github.toyota32k.lib.themes.ThemeDelegate
+import io.github.toyota32k.compose.themes.BuiltInThemes
+import io.github.toyota32k.compose.themes.ContrastLevel
+import io.github.toyota32k.compose.themes.NightMode
+import io.github.toyota32k.compose.themes.ThemeSettings
 import io.github.toyota32k.logger.UtLog
 import org.json.JSONArray
 import org.json.JSONObject
@@ -70,9 +68,7 @@ class Settings(
     val loopPlayback: Boolean,
 
     val settingsOnServer: Map<String,SettingsOnServer>,
-    var themeData: ThemeData,
-    var contrastLevel: ContrastLevel,
-    var nightMode: NightMode,
+    val themeSettings: ThemeSettings,
     ) {
     // コピーコンストラクタ
     constructor(
@@ -87,10 +83,8 @@ class Settings(
         loopPlayback: Boolean = src.loopPlayback,
         slideInterval: Int = src.slideInterval,
         settingsOnServer: Map<String,SettingsOnServer> = src.settingsOnServer,
-        themeData:ThemeData = src.themeData,
-        contrastLevel: ContrastLevel = src.contrastLevel,
-        nightMode: NightMode = src.nightMode,
-    ) : this(activeHostIndex, hostList, sourceType, offlineMode, offlineFilter, preferAudioOnOfflineMode, showTitleOnScreen, slideInterval, loopPlayback, settingsOnServer, themeData, contrastLevel, nightMode)
+        themeSettings: ThemeSettings = src.themeSettings,
+    ) : this(activeHostIndex, hostList, sourceType, offlineMode, offlineFilter, preferAudioOnOfflineMode, showTitleOnScreen, slideInterval, loopPlayback, settingsOnServer, themeSettings)
 
     val activeHost:HostAddressEntity?
         get() = if(0<=activeHostIndex&&activeHostIndex<hostList.size) hostList.get(activeHostIndex) else null
@@ -123,15 +117,11 @@ class Settings(
             putBoolean(KEY_LOOP_PLAYBACK, loopPlayback)
             putInt(KEY_SLIDE_INTERVAL, slideInterval)
             putStringSet(KEY_SETTINGS_ON_SERVER, serializeSettingsOnServer(settingsOnServer))
-            putString(KEY_THEME_NAME, themeData.label)
-            putString(KEY_CONTRAST_LEVEL, contrastLevel.name)
-            putString(KEY_NIGHT_MODE, nightMode.name)
+            putString(KEY_THEME_NAME, themeSettings.theme.name)
+            putString(KEY_CONTRAST_LEVEL, themeSettings.contrast.name)
+            putString(KEY_NIGHT_MODE, themeSettings.nightMode.name)
         }
         AppViewModel.instance.changeSettings(this, needRefresh)
-    }
-
-    fun applyTheme(activity: FragmentActivity) {
-        ThemeDelegate.defaultDelegate.applyTheme(activity, themeData, contrastLevel, nightMode, ThemeDelegate.ApplyMode.IMMEDIATE)
     }
 
     companion object {
@@ -164,9 +154,11 @@ class Settings(
                 loopPlayback = pref.getBoolean(KEY_LOOP_PLAYBACK, true),
                 slideInterval = pref.getInt(KEY_SLIDE_INTERVAL, 5),
                 settingsOnServer = deserializeSettingsOnServer(pref.getStringSet(KEY_SETTINGS_ON_SERVER, null)),
-                themeData = BuiltInThemeList.themeOf(pref.getString(KEY_THEME_NAME,null) ?: "Default"),
-                contrastLevel = ContrastLevel.parse(pref.getString(KEY_CONTRAST_LEVEL,null)?:"System") ?: ContrastLevel.System,
-                nightMode = NightMode.valueOf(pref.getString(KEY_NIGHT_MODE,null) ?: "System")
+                themeSettings = ThemeSettings(
+                    theme = BuiltInThemes.of(pref.getString(KEY_THEME_NAME, null)),
+                    contrast = ContrastLevel.of(pref.getString(KEY_CONTRAST_LEVEL, null)),
+                    nightMode = NightMode.of(pref.getString(KEY_NIGHT_MODE, null)),
+                ),
             )
         }
 
@@ -245,9 +237,7 @@ class Settings(
             slideInterval = 5,
             settingsOnServer = emptyMap(),
             loopPlayback = true,
-            themeData = BuiltInThemeList.themes[0],
-            contrastLevel = ContrastLevel.System,
-            nightMode = NightMode.System,
+            themeSettings = ThemeSettings(),
             )
     }
 }

@@ -1,143 +1,169 @@
 package io.github.toyota32k.boodroid.dialog
 
-import android.graphics.Color
-import android.os.Bundle
-import android.view.View
-import android.widget.ArrayAdapter
-import androidx.appcompat.widget.ListPopupWindow
-import androidx.core.graphics.drawable.toDrawable
-import androidx.core.view.isVisible
-import io.github.toyota32k.binder.VisibilityBinding
-import io.github.toyota32k.binder.checkBinding
-import io.github.toyota32k.binder.command.LiteUnitCommand
-import io.github.toyota32k.binder.command.bindCommand
-import io.github.toyota32k.binder.genericBinding
-import io.github.toyota32k.binder.headlessBinding
-import io.github.toyota32k.binder.multiVisibilityBinding
-import io.github.toyota32k.binder.observe
-import io.github.toyota32k.binder.textBinding
-import io.github.toyota32k.binder.visibilityBinding
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.toyota32k.boodroid.R
+import io.github.toyota32k.boodroid.compose.DropdownSelector
+import io.github.toyota32k.boodroid.compose.MarkSelector
+import io.github.toyota32k.boodroid.compose.RatingSelector
+import io.github.toyota32k.boodroid.compose.Section
 import io.github.toyota32k.boodroid.data.VideoItem
-import io.github.toyota32k.boodroid.data.bindMarkListRadio
-import io.github.toyota32k.boodroid.data.bindRatingList
-import io.github.toyota32k.boodroid.databinding.DialogRatingBinding
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
 import io.github.toyota32k.boodroid.viewmodel.RatingViewModel
-import io.github.toyota32k.dialog.UtDialogEx
-import io.github.toyota32k.dialog.task.UtImmortalTask
-import io.github.toyota32k.dialog.task.createViewModel
-import io.github.toyota32k.dialog.task.getViewModel
-import io.github.toyota32k.dialog.task.showConfirmMessageBox
-import io.github.toyota32k.utils.lifecycle.asConstantLiveData
+import io.github.toyota32k.compose.dialog.UtComposeDialog
+import io.github.toyota32k.compose.dialog.UtComposeTask
+import io.github.toyota32k.compose.dialog.UtGuardColor
+import io.github.toyota32k.compose.dialog.showConfirmMessageBox
+import io.github.toyota32k.compose.util.CircularProgressBar
 
-class RatingDialog : UtDialogEx() {
-    private lateinit var controls: DialogRatingBinding
-    private val viewModel by lazy { getViewModel<RatingViewModel>() }
-
-    override fun preCreateBodyView() {
-        draggable = true
-        widthOption = WidthOption.LIMIT(480)
-
-        heightOption = HeightOption.AUTO_SCROLL
-        gravityOption = GravityOption.CENTER
-        leftButtonType = ButtonType.CANCEL
-        rightButtonType = ButtonType.OK
-        noHeader = true
-        noFooter = true
-//        bodyContainerMargin = 8.dp.px(requireContext())
-    }
-
-    override fun createBodyView(savedInstanceState: Bundle?, inflater: IViewInflater): View {
-        val owner = requireActivity()
-        controls = DialogRatingBinding.inflate(inflater.layoutInflater)
-        val cap = AppViewModel.instance.capability.value
-
-        return controls.apply {
-            binder
-                .bindRatingList(ratingSelector, viewModel.rating, cap.ratingList)
-                .bindMarkListRadio(markSelector, viewModel.mark, cap.markList)
-                .textBinding(itemName, viewModel.name)
-                .textBinding(categoryButton, viewModel.category)
-                .checkBinding(offlineSwitch, viewModel.offline)
-                .visibilityBinding(busyPanel, viewModel.busy)
-                .headlessBinding(viewModel.prepared) {
-                    if (it==true) {
-                        busyPanel.background = Color.argb(0,0,0,0).toDrawable()
-                        expProgressRing.isVisible = false
-                    }
-                }
-                .visibilityBinding(uploadProgressRing, viewModel.offlineDataHandling)
-                .visibilityBinding(syncButtonsContainer, viewModel.supportSyncItemSelection.asConstantLiveData(), hiddenMode = VisibilityBinding.HiddenMode.HideByGone)
-                .visibilityBinding(ratingContainer, viewModel.supportRating.asConstantLiveData(), hiddenMode = VisibilityBinding.HiddenMode.HideByGone)
-                .visibilityBinding(markContainer, viewModel.supportMark.asConstantLiveData(), hiddenMode = VisibilityBinding.HiddenMode.HideByGone)
-                .visibilityBinding(categoryContainer, viewModel.supportCategory.asConstantLiveData(), hiddenMode = VisibilityBinding.HiddenMode.HideByGone)
-//                .multiEnableBinding(arrayOf(syncUpButton, syncDownButton, ratingSelector, markSelector,categoryButton), viewModel.busy, boolConvert = BoolConvert.Inverse)
-                .bindCommand(LiteUnitCommand(this@RatingDialog::selectCategory), categoryButton)
-                .bindCommand(LiteUnitCommand(this@RatingDialog::syncUp), syncUpButton)
-                .bindCommand(LiteUnitCommand(this@RatingDialog::syncDown), syncDownButton)
-                .observe(viewModel.hasError) {error->
-                    if(error) {
-                        onError()
-                    }
-                }
-                .genericBinding(uploadProgressRing, viewModel.uploadProgress) { view, progress ->
-                    view.progress = progress?:0
-                }
-        }.root
-    }
-
-    private fun onError() {
-        UtImmortalTask.launchTask("rating error") {
-            showConfirmMessageBox(null, "cannot access the video item.")
-            onNegative()
-            true
-        }
-    }
-    private fun selectCategory() {
-        val cap = AppViewModel.instance.capability.value
-        val adapter = ArrayAdapter(context, R.layout.list_item_category, cap.categoryList.map { it.label }.toTypedArray())
-        val listPopup = ListPopupWindow(context)
-        listPopup.setAdapter(adapter)
-        listPopup.anchorView = controls.categoryButton
-        listPopup.setOnItemClickListener { _, _, position, _ ->
-                    val cat = adapter.getItem(position)
-                    if(null!=cat) {
-                        viewModel.category.value = cat
-                    }
-                    listPopup.dismiss()
-                }
-        listPopup.show()
-    }
-
-    private fun syncUp() {
-        AppViewModel.instance.syncToServer()
-        onPositive()
-    }
-    private fun syncDown() {
-        AppViewModel.instance.syncFromServer()
-        onPositive()
-    }
-
-    override fun onDestroyView() {
-        super.onDestroyView()
-        binder.reset()
-    }
-
-    override fun confirmToCompletePositive(): Boolean {
-        return !viewModel.busy.value
-    }
-
-    override fun confirmToCompleteNegative(): Boolean {
-        return !viewModel.offlineDataHandling.value
-    }
-
-
+/**
+ * 動画の評価（Rating / Mark / Category）とオフライン登録を設定するダイアログ（Compose 版）。
+ * ヘッダもフッタも持たず、値を変えるとすぐサーバーに送る。背景をタップすると閉じる。
+ */
+class RatingDialog : UtComposeDialog() {
     companion object {
         fun show(item: VideoItem) {
-            UtImmortalTask.launchTask(RatingDialog::class.java.name) {
-                createViewModel<RatingViewModel> { prepare(item, immortalCoroutineScope) }
-                showDialog(taskName) { RatingDialog() }
+            UtComposeTask.launch(RatingDialog::class.java.name) {
+                createViewModel<RatingViewModel>().prepare(item)
+                showDialog(RatingDialog())
+            }
+        }
+
+        private val LABEL_SIZE = 18.sp
+        private val SPACING = 10.dp
+        private val BUSY_COLOR = UtGuardColor.custom(Color(0x60000000))
+    }
+
+    init {
+        draggable = true
+        widthOption = WidthOption.LIMIT(480)
+        heightOption = HeightOption.AUTO_SCROLL
+        gravityOption = GravityOption.CENTER
+        noHeader = true
+        noFooter = true
+    }
+
+    override suspend fun confirmToCompletePositive(): Boolean {
+        return !owner.createViewModel<RatingViewModel>().busy.value
+    }
+
+    override suspend fun confirmToCompleteNegative(): Boolean {
+        return !owner.createViewModel<RatingViewModel>().offlineDataHandling.value
+    }
+
+    @Composable
+    override fun Content() {
+        val vm = viewModel<RatingViewModel>()
+        val cap = AppViewModel.instance.capability.value
+        // SideEffect の中だけで読む値は、by で受けると変化を購読できない（再コンポーズされない）ので、ここで読む
+        val busy = vm.busy.collectAsState().value
+        val prepared = vm.prepared.collectAsState().value
+        val hasError by vm.hasError.collectAsState()
+        SideEffect {
+            // 読み込み中は暗くして進捗リングを出す。読み込んだ後（送信中）は、見た目を変えずに操作だけ止める。
+            bodyGuardColor = if (prepared) UtGuardColor.TRANSPARENT else BUSY_COLOR
+            centerProgressVisible = !prepared
+            bodyGuardVisible = busy
+        }
+        LaunchedEffect(hasError) {
+            if (hasError && !vm.errorReported) {
+                vm.errorReported = true
+                vm.launchSubTask {
+                    showConfirmMessageBox(null, "cannot access the video item.")
+                    onNegative()
+                }
+            }
+        }
+
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SPACING)) {
+            val name by vm.name.collectAsState()
+            Text(
+                name,
+                fontSize = 18.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraSmall)
+                    .padding(8.dp),
+            )
+            if (vm.supportRating) {
+                Section(stringResource(R.string.rating_label), labelSize = LABEL_SIZE) {
+                    val rating by vm.rating.collectAsState()
+                    RatingSelector(cap.ratingList, rating) { vm.rating.value = it }
+                }
+            }
+            if (vm.supportMark || vm.supportCategory) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(SPACING)) {
+                    if (vm.supportMark) {
+                        Section(stringResource(R.string.mark_label), labelSize = LABEL_SIZE) {
+                            val mark by vm.mark.collectAsState()
+                            MarkSelector(cap.markList, isSelected = { it == mark }) { m, checked -> vm.mark.value = if (checked) m else 0 }
+                        }
+                    }
+                    if (vm.supportCategory) {
+                        Section(stringResource(R.string.category_label), labelSize = LABEL_SIZE) {
+                            val category by vm.category.collectAsState()
+                            DropdownSelector(cap.categoryList.map { it.label }, category, { vm.category.value = it }) { it }
+                        }
+                    }
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(35.dp), verticalArrangement = Arrangement.spacedBy(SPACING)) {
+                if (vm.supportSyncItemSelection) {
+                    Section(stringResource(R.string.sync_selection_label), labelSize = LABEL_SIZE) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            OutlinedButton(onClick = { AppViewModel.instance.syncToServer(); onPositive() }) {
+                                Icon(painterResource(R.drawable.ic_up), contentDescription = null)
+                            }
+                            OutlinedButton(onClick = { AppViewModel.instance.syncFromServer(); onPositive() }) {
+                                Icon(painterResource(R.drawable.ic_down), contentDescription = null)
+                            }
+                        }
+                    }
+                }
+                Section(stringResource(R.string.offline_label), labelSize = LABEL_SIZE) {
+                    OfflineSwitch(vm)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun OfflineSwitch(vm: RatingViewModel) {
+        val offline by vm.offline.collectAsState()
+        val handling by vm.offlineDataHandling.collectAsState()
+        val progress by vm.uploadProgress.collectAsState()
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            Switch(checked = offline, onCheckedChange = { vm.offline.value = it })
+            if (handling) {
+                CircularProgressBar(
+                    progress = progress,
+                    progressColor = MaterialTheme.colorScheme.tertiary,
+                    ringBaseColor = MaterialTheme.colorScheme.surfaceBright,
+                    insideRingColor = MaterialTheme.colorScheme.surface,
+                )
             }
         }
     }

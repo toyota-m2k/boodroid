@@ -7,10 +7,10 @@ import io.github.toyota32k.boodroid.data.NetClient
 import io.github.toyota32k.boodroid.data.VideoItem
 import io.github.toyota32k.boodroid.offline.OfflineManager
 import io.github.toyota32k.boodroid.offline.OfflineManager.Companion.keyUrl
-import io.github.toyota32k.dialog.task.UtDialogViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.toyota32k.compose.dialog.UtComposeTaskViewModel
 import io.github.toyota32k.lib.player.model.IMediaSource
 import io.github.toyota32k.logger.UtLog
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.launchIn
@@ -22,7 +22,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
-class RatingViewModel : UtDialogViewModel(), OfflineManager.IDownloadProgress {
+class RatingViewModel : UtComposeTaskViewModel(), OfflineManager.IDownloadProgress {
     private lateinit var current:VideoItem
     private val id:String get() = current.id
     val name = MutableStateFlow("")
@@ -45,7 +45,11 @@ class RatingViewModel : UtDialogViewModel(), OfflineManager.IDownloadProgress {
     private var ratingOrg:Int = 0
     private var markOrg:Int = 0
 
-    fun prepare(item: VideoItem, scope: CoroutineScope) {
+    /** エラーをメッセージボックスで知らせたか（回転などで二度出さないため） */
+    var errorReported = false
+
+    fun prepare(item: VideoItem) {
+        val scope = viewModelScope
         current = item
         name.value = item.name
         hasError.value = false
