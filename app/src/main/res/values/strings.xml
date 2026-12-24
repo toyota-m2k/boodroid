@@ -25,7 +25,6 @@
     <string name="channel_name">BooChannel</string>
     <string name="channel_description">BooDroid Running Wild</string>
     <string name="confirm_remove_host">Removing the host from list.</string>
-    <string name="confirm_close_on_editing_host">Editing host is not registered.</string>
     <string name="confirm_close_with_no_host">No hosts are registered.</string>
     <string name="no_host">NO HOSTS</string>
     <string name="host_name_label">Name</string>
@@ -49,8 +48,6 @@
     <!--    <string name="menu_item_exit_offline_mode">Exit Offline Mode</string>-->
     <!--    <string name="menu_item_setup_offline_mode">Setup Offline Mode</string>-->
     <!--    <string name="menu_item_select_offline_videos">Select Offline Videos</string>-->
-    <string name="select_all">Select All</string>
-    <string name="unselect_all">Unselect All</string>
     <string name="enable_filter">Enable Filter</string>
     <string name="select_video_label">Select videos to play.</string>
     <string name="enable_offline_mode">Offline Mode</string>
@@ -88,6 +85,16 @@
     <string name="discover_servers">Discover</string>
     <string name="use_https">Use HTTPS</string>
     <string name="close">Close</string>
+    <string name="refresh">Refresh</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="show_toolbar">Show Toolbar</string>
+    <string name="hide_toolbar">Hide Toolbar</string>
+    <string name="rotate_left">Rotate Left</string>
+    <string name="rotate_right">Rotate Right</string>
+    <string name="scan_qr_code">Scan QR Code</string>
+    <string name="edit_host">Edit Host</string>
+    <string name="remove_host">Remove Host</string>
     <string name="whats_new">What\'s new</string>
 
 </resources>

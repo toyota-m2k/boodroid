@@ -1,53 +1,41 @@
 package io.github.toyota32k.boodroid.dialog
 
-import android.graphics.Color
-import android.graphics.drawable.Drawable
-import android.os.Bundle
-import android.view.View
-import android.widget.TextView
-import androidx.annotation.ColorInt
-import io.github.toyota32k.binder.command.LiteUnitCommand
-import io.github.toyota32k.binder.command.bindCommand
-import io.github.toyota32k.binder.headlessBinding
-import io.github.toyota32k.binder.observe
-import io.github.toyota32k.binder.recyclerViewBinding
-import io.github.toyota32k.boodroid.R
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.toyota32k.boodroid.data.WhatsNewModel
-import io.github.toyota32k.boodroid.databinding.DialogWhatsNewBinding
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
-import io.github.toyota32k.boodroid.viewmodel.MainViewModel
-import io.github.toyota32k.boodroid.viewmodel.RatingViewModel
-import io.github.toyota32k.dialog.UtDialogEx
-import io.github.toyota32k.dialog.UtDialogHelper
-import io.github.toyota32k.dialog.task.UtDialogViewModel
-import io.github.toyota32k.dialog.task.UtImmortalTask
-import io.github.toyota32k.dialog.task.createViewModel
-import io.github.toyota32k.dialog.task.getViewModel
-import io.github.toyota32k.utils.NamedMutex
-import io.github.toyota32k.utils.android.getAttrColor
-import io.github.toyota32k.utils.android.getAttrColorAsDrawable
+import io.github.toyota32k.compose.dialog.UtComposeDialog
+import io.github.toyota32k.compose.dialog.UtComposeTask
+import io.github.toyota32k.compose.dialog.UtComposeTaskViewModel
 
-class WhatsNewDialog : UtDialogEx() {
-    class ViewModel : UtDialogViewModel() {
+/**
+ * 新着の動画を知らせるダイアログ（Compose 版）。タップすると、その動画を再生する。
+ * 表示中に新着が増えれば一覧に加わり、すべて再生されて新着がなくなれば閉じる。
+ */
+class WhatsNewDialog : UtComposeDialog() {
+    class WhatsNewViewModel : UtComposeTaskViewModel() {
         lateinit var whatsNewModel: WhatsNewModel
     }
 
-    private lateinit var controls: DialogWhatsNewBinding
-    private val viewModel by lazy { getViewModel<ViewModel>() }
-
-    @ColorInt private var normalTextColor: Int = Color.WHITE
-    @ColorInt private var selectedTextColor:Int = Color.BLACK
-    private lateinit var normalColor: Drawable
-    private lateinit var selectedColor: Drawable
-
-    override fun preCreateBodyView() {
-        context.theme!!.apply {
-            normalColor = getAttrColorAsDrawable(com.google.android.material.R.attr.colorSurface, Color.WHITE)
-            normalTextColor = getAttrColor(com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
-            selectedColor = getAttrColorAsDrawable(com.google.android.material.R.attr.colorSecondary, Color.BLUE)
-            selectedTextColor = getAttrColor(com.google.android.material.R.attr.colorOnSecondary, Color.WHITE)
-        }
-
+    init {
         title = "What's New"
         draggable = true
         widthOption = WidthOption.LIMIT(350)
@@ -57,52 +45,40 @@ class WhatsNewDialog : UtDialogEx() {
         useCompactCloseButton = true
     }
 
-    private fun setSelectionColor(textView: TextView, selected: Boolean) {
-        if(selected) {
-            textView.background = selectedColor
-            textView.setTextColor(selectedTextColor)
-        } else {
-            textView.background = normalColor
-            textView.setTextColor(normalTextColor)
-        }
-    }
+    @Composable
+    override fun Content() {
+        val items by viewModel<WhatsNewViewModel>().whatsNewModel.whatsNewList.collectAsState()
+        var selectedId by remember { mutableStateOf<String?>(null) }
 
-    override fun createBodyView(savedInstanceState: Bundle?, inflater: IViewInflater): View {
-        controls = DialogWhatsNewBinding.inflate(inflater.layoutInflater).apply {
-            binder
-                .owner(requireActivity())
-                .recyclerViewBinding(whatsNewList) {
-                    options(
-                        list=viewModel.whatsNewModel.whatsNewList,
-                        itemLayoutId = R.layout.list_item_video,
-                        fixedSize = false,  // アイテム追加時に高さを再計算させる
-                        bindView = {itemBinder,view,item->
-                            val textView = view.findViewById<TextView>(R.id.video_item_text).apply { text = item.name }
-                            setSelectionColor(textView, false)
-                            itemBinder.bindCommand(LiteUnitCommand {
-                                setSelectionColor(textView, true)
-                                AppViewModel.instance.videoListSource?.goto(item.id)
-                            }, view, textView)
-                        })
-                }
-                .headlessBinding(viewModel.whatsNewModel.hasNewItems) {
-                    if (it == false) {
-                        onPositive()
-                    }
-                }
+        LaunchedEffect(items.isEmpty()) {
+            if (items.isEmpty()) onPositive()
         }
-        return controls.root
+
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+            items(items) { item ->
+                val selected = item.id == selectedId
+                Text(
+                    item.name,
+                    color = if (selected) MaterialTheme.colorScheme.onSecondary else Color.Unspecified,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(if (selected) MaterialTheme.colorScheme.secondary else Color.Transparent)
+                        .clickable {
+                            selectedId = item.id
+                            AppViewModel.instance.videoListSource?.goto(item.id)
+                        }
+                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                )
+            }
+        }
     }
 
     companion object {
-        fun showDialog(mainViewModel: MainViewModel) {
-            val taskName = this::class.java.name
-            if (NamedMutex.isLocked(taskName)) {
-                return
-            }
-            UtImmortalTask.launchTask(taskName) {
-                createViewModel<ViewModel> { whatsNewModel = mainViewModel.whatsNew }
-                showDialog(taskName) { WhatsNewDialog() }
+        /** 新着を表示する。すでに表示中なら何もしない（表示中の一覧に加わる）。 */
+        fun show(model: WhatsNewModel) {
+            UtComposeTask.launch(WhatsNewDialog::class.java.name) {
+                createViewModel<WhatsNewViewModel>().whatsNewModel = model
+                showDialog(WhatsNewDialog())
             }
         }
     }

@@ -21,10 +21,9 @@ import com.google.android.material.R as MaterialR
  * Compose Material 3 theme of BooDroid.
  *
  * The XML theme of an Activity is selected at runtime (Settings.applyTheme: BaseTheme, DynamicTheme, theme overlays
- * of the themes library, day/night), so the color scheme is not a fixed palette: the slots used by the migrated
- * screens are read from the theme of the current context. Slots that are not bridged, and attributes the theme
- * does not define, keep the Material 3 defaults. Typography and shapes are the Compose defaults (the XML themes
- * do not override them).
+ * of the themes library, day/night), so the color scheme is not a fixed palette: it is read from the theme of the
+ * current context. Attributes the theme does not define keep the Material 3 defaults. Typography and shapes are the
+ * Compose defaults (the XML themes do not override them).
  */
 @Composable
 fun BooTheme(content: @Composable () -> Unit) {
@@ -40,10 +39,38 @@ fun BooTheme(content: @Composable () -> Unit) {
 private fun Context.colorSchemeFromTheme(base: ColorScheme): ColorScheme = base.copy(
     primary = themeColor(AppCompatR.attr.colorPrimary) ?: base.primary,
     onPrimary = themeColor(MaterialR.attr.colorOnPrimary) ?: base.onPrimary,
+    primaryContainer = themeColor(MaterialR.attr.colorPrimaryContainer) ?: base.primaryContainer,
+    onPrimaryContainer = themeColor(MaterialR.attr.colorOnPrimaryContainer) ?: base.onPrimaryContainer,
+    inversePrimary = themeColor(MaterialR.attr.colorPrimaryInverse) ?: base.inversePrimary,
     secondary = themeColor(MaterialR.attr.colorSecondary) ?: base.secondary,
     onSecondary = themeColor(MaterialR.attr.colorOnSecondary) ?: base.onSecondary,
+    secondaryContainer = themeColor(MaterialR.attr.colorSecondaryContainer) ?: base.secondaryContainer,
+    onSecondaryContainer = themeColor(MaterialR.attr.colorOnSecondaryContainer) ?: base.onSecondaryContainer,
+    tertiary = themeColor(MaterialR.attr.colorTertiary) ?: base.tertiary,
+    onTertiary = themeColor(MaterialR.attr.colorOnTertiary) ?: base.onTertiary,
+    tertiaryContainer = themeColor(MaterialR.attr.colorTertiaryContainer) ?: base.tertiaryContainer,
+    onTertiaryContainer = themeColor(MaterialR.attr.colorOnTertiaryContainer) ?: base.onTertiaryContainer,
+    background = themeColor(android.R.attr.colorBackground) ?: base.background,
+    onBackground = themeColor(MaterialR.attr.colorOnBackground) ?: base.onBackground,
     surface = themeColor(MaterialR.attr.colorSurface) ?: base.surface,
     onSurface = themeColor(MaterialR.attr.colorOnSurface) ?: base.onSurface,
+    surfaceVariant = themeColor(MaterialR.attr.colorSurfaceVariant) ?: base.surfaceVariant,
+    onSurfaceVariant = themeColor(MaterialR.attr.colorOnSurfaceVariant) ?: base.onSurfaceVariant,
+    inverseSurface = themeColor(MaterialR.attr.colorSurfaceInverse) ?: base.inverseSurface,
+    inverseOnSurface = themeColor(MaterialR.attr.colorOnSurfaceInverse) ?: base.inverseOnSurface,
+    error = themeColor(AppCompatR.attr.colorError) ?: base.error,
+    onError = themeColor(MaterialR.attr.colorOnError) ?: base.onError,
+    errorContainer = themeColor(MaterialR.attr.colorErrorContainer) ?: base.errorContainer,
+    onErrorContainer = themeColor(MaterialR.attr.colorOnErrorContainer) ?: base.onErrorContainer,
+    outline = themeColor(MaterialR.attr.colorOutline) ?: base.outline,
+    outlineVariant = themeColor(MaterialR.attr.colorOutlineVariant) ?: base.outlineVariant,
+    surfaceBright = themeColor(MaterialR.attr.colorSurfaceBright) ?: base.surfaceBright,
+    surfaceDim = themeColor(MaterialR.attr.colorSurfaceDim) ?: base.surfaceDim,
+    surfaceContainerLowest = themeColor(MaterialR.attr.colorSurfaceContainerLowest) ?: base.surfaceContainerLowest,
+    surfaceContainerLow = themeColor(MaterialR.attr.colorSurfaceContainerLow) ?: base.surfaceContainerLow,
+    surfaceContainer = themeColor(MaterialR.attr.colorSurfaceContainer) ?: base.surfaceContainer,
+    surfaceContainerHigh = themeColor(MaterialR.attr.colorSurfaceContainerHigh) ?: base.surfaceContainerHigh,
+    surfaceContainerHighest = themeColor(MaterialR.attr.colorSurfaceContainerHighest) ?: base.surfaceContainerHighest,
 )
 
 /** Color of a theme attribute, or null when the theme does not define it. */

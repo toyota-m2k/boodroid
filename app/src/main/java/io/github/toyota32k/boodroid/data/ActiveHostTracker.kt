@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
  *   - API 34+ 端末では `NsdManager.registerServiceInfoCallback` 経由で push 通知的に更新される
  *
  * 注意:
- *   - `AppViewModel.instance.settings = newSettings` の setter は `refreshCommand` を発火するため、
+ *   - `AppViewModel.instance.settings = newSettings` の setter は `requestRefresh` を呼び出すため、
  *     IP 変動時は動画リスト再取得が走る (UX 上は再表示で済むので許容範囲)
  *   - 並行して [HostAddressDialog] や [BooTubeDiscovery.resolveOnce] が独自に discovery を起動する
  *     ことがあるが、`NsdManager` は複数 listener を許容するので衝突しない

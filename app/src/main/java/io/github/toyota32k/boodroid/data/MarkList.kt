@@ -1,15 +1,8 @@
 package io.github.toyota32k.boodroid.data
 
-import com.google.android.material.button.MaterialButtonToggleGroup
-import io.github.toyota32k.binder.Binder
-import io.github.toyota32k.binder.IIDValueResolver
-import io.github.toyota32k.binder.MaterialRadioButtonUnSelectableGroupBinding
-import io.github.toyota32k.binder.MaterialToggleButtonGroupBinding
 import io.github.toyota32k.boodroid.R
 import io.github.toyota32k.boodroid.common.toIterable
-import io.github.toyota32k.utils.lifecycle.asMutableLiveData
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONObject
@@ -29,29 +22,9 @@ class MarkList(private val list:List<MarkInfo>) : List<MarkInfo> by list {
         return m.all { isValidMark(it) }
     }
 
-    inner class IDResolver : IIDValueResolver<Int> {
-        override fun id2value(id: Int): Int {
-            val n = viewIds.indexOf(id)
-            if(n<0||size<=n) return 0
-            return this@MarkList[n].mark
-        }
-
-        override fun value2id(v: Int): Int {
-            val index = this@MarkList.indexOfFirst { it.mark == v }
-            return if(index<0|| viewIds.size<=index) 0 else viewIds[index]
-        }
-    }
-
-    val idResolver: IIDValueResolver<Int> get() = IDResolver()
-
     companion object {
         val emptyList: MarkList = MarkList(emptyList())
 
-        val viewIds: Array<Int> = arrayOf(
-            R.id.tg_mark_star,
-            R.id.tg_mark_flag,
-            R.id.tg_mark_heart,
-        )
         val defaultIcons: Array<Int> = arrayOf(
             R.drawable.ic_star,
             R.drawable.ic_flag,
@@ -87,13 +60,4 @@ class MarkList(private val list:List<MarkInfo>) : List<MarkInfo> by list {
             }
         }
     }
-}
-
-fun Binder.bindMarkList(view: MaterialButtonToggleGroup, data:MutableStateFlow<List<Int>>, markList: MarkList): Binder {
-    val owner = requireOwner
-    return add(MaterialToggleButtonGroupBinding.create(owner, view, data.asMutableLiveData(owner), markList.idResolver))
-}
-fun Binder.bindMarkListRadio(view: MaterialButtonToggleGroup, data:MutableStateFlow<Int>, markList: MarkList): Binder {
-    val owner = requireOwner
-    return add(MaterialRadioButtonUnSelectableGroupBinding.create(owner, view, data.asMutableLiveData(owner), markList.idResolver))
 }

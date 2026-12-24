@@ -1,8 +1,8 @@
 package io.github.toyota32k.boodroid.data
 
+import android.app.Activity
 import android.content.Context
 import androidx.core.content.edit
-import androidx.fragment.app.FragmentActivity
 import androidx.preference.PreferenceManager
 import io.github.toyota32k.boodroid.BooApplication
 import io.github.toyota32k.boodroid.common.safeGetString
@@ -130,8 +130,8 @@ class Settings(
         AppViewModel.instance.changeSettings(this, needRefresh)
     }
 
-    fun applyTheme(activity: FragmentActivity) {
-        ThemeDelegate.defaultDelegate.applyTheme(activity, themeData, contrastLevel, nightMode, ThemeDelegate.ApplyMode.IMMEDIATE)
+    fun applyTheme(activity: Activity, mode: ThemeDelegate.ApplyMode) {
+        ThemeDelegate.defaultDelegate.applyTheme(activity, themeData, contrastLevel, nightMode, mode)
     }
 
     companion object {

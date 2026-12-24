@@ -9,16 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MultiChoiceSegmentedButtonRow
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,28 +20,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathFillType
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.toyota32k.boodroid.R
-import io.github.toyota32k.boodroid.data.MarkList
-import io.github.toyota32k.boodroid.data.RatingList
+import io.github.toyota32k.boodroid.compose.DropdownSelector
+import io.github.toyota32k.boodroid.compose.MarkSelector
+import io.github.toyota32k.boodroid.compose.RatingSelector
+import io.github.toyota32k.boodroid.compose.Section
 import io.github.toyota32k.boodroid.data.VideoItem
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
 import io.github.toyota32k.boodroid.viewmodel.RatingViewModel
@@ -72,19 +57,6 @@ class RatingDialog : UtComposeDialog() {
         private val LABEL_SIZE = 18.sp
         private val SPACING = 10.dp
         private val BUSY_COLOR = UtGuardColor.custom(Color(0x60000000))
-
-        /** SVG の path 文字列から ImageVector を作る（24×24）。作れなければ null */
-        private fun imageVectorFromSvgPath(path: String): ImageVector? {
-            if (path.isBlank()) return null
-            return try {
-                ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
-                    .addPath(PathParser().parsePathString(path).toNodes(), pathFillType = PathFillType.EvenOdd, fill = SolidColor(Color.Black))
-                    .build()
-            } catch (e: Throwable) {
-                RatingViewModel.logger.error(e)
-                null
-            }
-        }
     }
 
     init {
@@ -139,27 +111,30 @@ class RatingDialog : UtComposeDialog() {
                     .padding(8.dp),
             )
             if (vm.supportRating) {
-                Section(stringResource(R.string.rating_label)) {
-                    RatingSelector(vm, cap.ratingList)
+                Section(stringResource(R.string.rating_label), labelSize = LABEL_SIZE) {
+                    val rating by vm.rating.collectAsState()
+                    RatingSelector(cap.ratingList, rating) { vm.rating.value = it }
                 }
             }
             if (vm.supportMark || vm.supportCategory) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(SPACING)) {
                     if (vm.supportMark) {
-                        Section(stringResource(R.string.mark_label)) {
-                            MarkSelector(vm, cap.markList)
+                        Section(stringResource(R.string.mark_label), labelSize = LABEL_SIZE) {
+                            val mark by vm.mark.collectAsState()
+                            MarkSelector(cap.markList, isSelected = { it == mark }) { m, checked -> vm.mark.value = if (checked) m else 0 }
                         }
                     }
                     if (vm.supportCategory) {
-                        Section(stringResource(R.string.category_label)) {
-                            CategorySelector(vm, cap.categoryList.map { it.label })
+                        Section(stringResource(R.string.category_label), labelSize = LABEL_SIZE) {
+                            val category by vm.category.collectAsState()
+                            DropdownSelector(cap.categoryList.map { it.label }, category, { vm.category.value = it }) { it }
                         }
                     }
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(35.dp), verticalArrangement = Arrangement.spacedBy(SPACING)) {
                 if (vm.supportSyncItemSelection) {
-                    Section(stringResource(R.string.sync_selection_label)) {
+                    Section(stringResource(R.string.sync_selection_label), labelSize = LABEL_SIZE) {
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             OutlinedButton(onClick = { AppViewModel.instance.syncToServer(); onPositive() }) {
                                 Icon(painterResource(R.drawable.ic_up), contentDescription = null)
@@ -170,86 +145,8 @@ class RatingDialog : UtComposeDialog() {
                         }
                     }
                 }
-                Section(stringResource(R.string.offline_label)) {
+                Section(stringResource(R.string.offline_label), labelSize = LABEL_SIZE) {
                     OfflineSwitch(vm)
-                }
-            }
-        }
-    }
-
-    @Composable
-    private fun Section(label: String, content: @Composable () -> Unit) {
-        Column {
-            Text(label, fontSize = LABEL_SIZE, fontWeight = FontWeight.Bold)
-            content()
-        }
-    }
-
-    /**
-     * アイコンだけのトグルボタンの列。選ばれているボタンをもう一度押すと、選択を外す（onUnselect）。
-     */
-    @Composable
-    private fun IconToggleRow(icons: List<Painter>, selectedIndex: Int, onSelect: (Int) -> Unit, onUnselect: () -> Unit) {
-        MultiChoiceSegmentedButtonRow {
-            icons.forEachIndexed { index, icon ->
-                SegmentedButton(
-                    checked = index == selectedIndex,
-                    onCheckedChange = { checked -> if (checked) onSelect(index) else onUnselect() },
-                    shape = SegmentedButtonDefaults.itemShape(index, icons.size),
-                    icon = {},
-                ) {
-                    Icon(icon, contentDescription = null)
-                }
-            }
-        }
-    }
-
-    @Composable
-    private fun RatingSelector(vm: RatingViewModel, ratingList: RatingList) {
-        val rating by vm.rating.collectAsState()
-        val items = ratingList.take(RatingList.defaultIcons.size)
-        val icons = items.mapIndexed { index, info ->
-            val vector = remember(info.svgPath) { imageVectorFromSvgPath(info.svgPath) }
-            if (vector != null) rememberVectorPainter(vector) else painterResource(RatingList.defaultIcons[index])
-        }
-        IconToggleRow(
-            icons = icons,
-            selectedIndex = items.indexOfFirst { it.rating == rating },
-            onSelect = { vm.rating.value = items[it].rating },
-            onUnselect = { vm.rating.value = ratingList.default },
-        )
-    }
-
-    @Composable
-    private fun MarkSelector(vm: RatingViewModel, markList: MarkList) {
-        val mark by vm.mark.collectAsState()
-        val items = markList.take(MarkList.defaultIcons.size)
-        val icons = items.indices.map { painterResource(MarkList.defaultIcons[it]) }
-        IconToggleRow(
-            icons = icons,
-            selectedIndex = items.indexOfFirst { it.mark == mark },
-            onSelect = { vm.mark.value = items[it].mark },
-            onUnselect = { vm.mark.value = 0 },
-        )
-    }
-
-    @Composable
-    private fun CategorySelector(vm: RatingViewModel, labels: List<String>) {
-        val category by vm.category.collectAsState()
-        var expanded by remember { mutableStateOf(false) }
-        Box {
-            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.widthIn(min = 160.dp)) {
-                Text(category, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                labels.forEach { label ->
-                    DropdownMenuItem(
-                        text = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        onClick = {
-                            vm.category.value = label
-                            expanded = false
-                        },
-                    )
                 }
             }
         }

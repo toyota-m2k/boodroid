@@ -1,54 +1,65 @@
 package io.github.toyota32k.boodroid.dialog
 
-
 import android.Manifest
-import android.os.Bundle
-import android.view.View
-import android.widget.*
-import androidx.appcompat.widget.ListPopupWindow
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import androidx.lifecycle.lifecycleScope
-import io.github.toyota32k.binder.Binder
-import io.github.toyota32k.binder.VisibilityBinding
-import io.github.toyota32k.binder.command.LiteCommand
-import io.github.toyota32k.binder.command.LiteUnitCommand
-import io.github.toyota32k.binder.command.bindCommand
-import io.github.toyota32k.binder.enableBinding
-import io.github.toyota32k.binder.multiVisibilityBinding
-import io.github.toyota32k.binder.radioGroupBinding
-import io.github.toyota32k.binder.recyclerViewBindingEx
-import io.github.toyota32k.binder.textBinding
-import io.github.toyota32k.binder.visibilityBinding
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.toyota32k.boodroid.BooApplication
 import io.github.toyota32k.boodroid.R
-import io.github.toyota32k.boodroid.data.*
-import io.github.toyota32k.boodroid.databinding.DialogHostSettingsBinding
-import io.github.toyota32k.boodroid.databinding.ListItemHostBinding
-import io.github.toyota32k.boodroid.viewmodel.AppViewModel
+import io.github.toyota32k.boodroid.common.PackageUtil
+import io.github.toyota32k.boodroid.compose.DropdownSelector
+import io.github.toyota32k.boodroid.compose.LabeledRadioButton
+import io.github.toyota32k.boodroid.compose.MarkSelector
+import io.github.toyota32k.boodroid.compose.RatingSelector
+import io.github.toyota32k.boodroid.compose.Section
+import io.github.toyota32k.boodroid.data.HostAddressEntity
+import io.github.toyota32k.boodroid.data.PairingUri
+import io.github.toyota32k.boodroid.data.ServerCapability
+import io.github.toyota32k.boodroid.data.SourceType
 import io.github.toyota32k.boodroid.viewmodel.HostSettingsViewModel
-import io.github.toyota32k.dialog.IUtDialog
-import io.github.toyota32k.dialog.UtDialogEx
-import io.github.toyota32k.dialog.broker.IUtActivityBrokerStoreProvider
-import io.github.toyota32k.dialog.broker.UtPermissionBroker
-import io.github.toyota32k.dialog.task.getViewModel
-import io.github.toyota32k.utils.lifecycle.ConstantLiveData
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.launch
+import io.github.toyota32k.compose.dialog.UtComposeDialog
+import io.github.toyota32k.compose.dialog.UtGuardColor
+import io.github.toyota32k.compose.dialog.requestPermission
 
-class HostSettingsDialog : UtDialogEx() {
-    private val viewModel by lazy { getViewModel<HostSettingsViewModel>() }
-
-    override fun preCreateBodyView() {
-        scrollable = true
+/**
+ * 接続先のホストと、動画リストの絞り込みを設定するダイアログ（Compose 版）
+ */
+class HostSettingsDialog : UtComposeDialog() {
+    init {
+        val context = BooApplication.instance
+        title = "${PackageUtil.appName(context)} v${PackageUtil.getVersion(context)}"
         cancellable = false
         draggable = true
-        title = viewModel.version
-        guardColor = GuardColor.THEME_SEE_THROUGH
-        if(isPhone) {
+        guardColor = UtGuardColor.THEME_SEE_THROUGH
+        val isPhone = context.resources.configuration.smallestScreenWidthDp < 600
+        if (isPhone) {
             widthOption = WidthOption.FULL
             heightOption = HeightOption.FULL
             scrollable = true
@@ -61,119 +72,130 @@ class HostSettingsDialog : UtDialogEx() {
         rightButtonType = ButtonType.DONE
     }
 
-    private val binderWithCapability = Binder()
-    private lateinit var controls: DialogHostSettingsBinding
-    override fun createBodyView(savedInstanceState: Bundle?, inflater: IViewInflater): View {
-//        binderWithCapability = Binder() // binder.dispose()で disposeされるので、毎回作成
-        val owner = requireActivity()
-        binder.owner(owner)
-        binderWithCapability.owner(owner)
-
-        controls = DialogHostSettingsBinding.inflate(inflater.layoutInflater).apply {
-            viewModel.capability.onEach {cap->
-                binderWithCapability.reset()
-                if(cap!=null) {
-                    binderWithCapability
-                        .bindRatingList(ratingSelector, viewModel.rating, cap.ratingList)
-                        .bindMarkList(markSelector, viewModel.marks, cap.markList)
-                }
-            }.launchIn(lifecycleScope)
-            binder
-                .add(binderWithCapability)
-                .radioGroupBinding(sourceTypeSelector, viewModel.sourceType, SourceType.idResolver)
-//                .radioGroupBinding(themeSelector, viewModel.theme, ThemeSetting.idResolver)
-//                .checkBinding(useDynamicColor, viewModel.useDynamicColor)
-//                .radioGroupBinding(colorVariationSelector, viewModel.colorVariation, ColorVariation.idResolver)
-                .textBinding(categoryButton, viewModel.category)
-                .visibilityBinding(emptyListMessage, viewModel.hostCount.map { it==0 }, hiddenMode = VisibilityBinding.HiddenMode.HideByGone)
-                .multiVisibilityBinding(arrayOf(ratingSelector,ratingLabel), combine(viewModel.sourceType,viewModel.capability) { st,cap-> st == SourceType.DB && cap?.supportRating?.readable==true }, hiddenMode = VisibilityBinding.HiddenMode.HideByGone)
-                .multiVisibilityBinding(arrayOf(markSelector,markLabel), combine(viewModel.sourceType, viewModel.capability) { st,cap->st == SourceType.DB && cap?.supportMark?.readable==true }, hiddenMode = VisibilityBinding.HiddenMode.HideByGone)
-                .multiVisibilityBinding(arrayOf(categoryButton,categoryLabel), combine(viewModel.sourceType, viewModel.capability) {st,cap-> st == SourceType.DB && cap?.supportCategory?.readable ==true }, hiddenMode = VisibilityBinding.HiddenMode.HideByGone)
-                .visibilityBinding(qrCode, ConstantLiveData(QRCodeDialog.hasCamera(context)))
-                .bindCommand(viewModel.commandAddToList, addToListButton)
-                .bindCommand(LiteUnitCommand(::pairingWithQRCode), qrCode)
-                .bindCommand(viewModel.commandCategory, categoryButton, callback=this@HostSettingsDialog::selectCategory)
-//                .multiEnableBinding(arrayOf(colorVariationSelector, chkColorPink, chkColorBlue, chkColorGreen, chkColorPurple), viewModel.useDynamicColor, BoolConvert.Inverse)
-                .enableBinding(rightButton, viewModel.capability.map { it!=null }, alphaOnDisabled = 0.4f)
-                .recyclerViewBindingEx(hostList) {
-                    options(
-                        list = viewModel.hostList,
-                        inflater = ListItemHostBinding::inflate,
-                        bindView = { itemControls, itemBinder, view, host->
-                            itemControls.nameText.text = if(host.name.isBlank()) "no name" else host.name
-                            itemControls.addressText.text =
-                                if (!host.hostname.isNullOrEmpty())
-                                    "${host.hostname} (${host.address})"
-                                else
-                                    host.address
-                            itemControls.useSslBadge.visibility = if (host.isHttps) View.VISIBLE else View.GONE
-                            itemBinder.reset()
-                            itemBinder
-                                .owner(owner)
-                                .bindCommand( LiteCommand(viewModel::onActiveHostSelected), itemControls.itemContainer, host)
-                                .bindCommand( LiteCommand(viewModel::editHost), itemControls.editButton, host)
-                                .bindCommand( LiteCommand(viewModel::removeHost), itemControls.delButton, host)
-                                .visibilityBinding(itemControls.checkMark, viewModel.activeHost.map { it == host }, hiddenMode = VisibilityBinding.HiddenMode.HideByInvisible)
-                        }
-                    )
-                }
-                .bindCommand(viewModel.commandComplete) {
-                    complete(if(viewModel.result) IUtDialog.Status.POSITIVE else IUtDialog.Status.NEGATIVE)
-                }
-        }
-        return controls.root
+    override suspend fun confirmToCompletePositive(): Boolean {
+        return owner.createViewModel<HostSettingsViewModel>().complete()
     }
 
-    fun pairingWithQRCode() {
-        if (!QRCodeDialog.hasCamera(context)) return
-        val broker = (requireActivity() as? IUtActivityBrokerStoreProvider)?.activityBrokers?.broker<UtPermissionBroker>() ?: return
-        CoroutineScope(Dispatchers.Main).launch {
-            if(broker.requestPermission(Manifest.permission.CAMERA)) {
-                val tx = QRCodeDialog.show("Pairing", "Scan QR Code on your Boo App") {
-                    it.startsWith("bootube:")
-                } ?: return@launch
-                logger.debug { tx }
-                val pairing = PairingUri.parse(tx.toUri()) ?: return@launch
-                logger.debug { pairing.toString() }
-                viewModel.checkAndAddHost(pairing.toEntity())
-            }
-        }
+    @Composable
+    override fun Content() {
+        val vm = viewModel<HostSettingsViewModel>()
+        val capability = vm.capability.collectAsState().value
+        SideEffect { rightButtonEnabled = capability != null }
 
-    }
-
-
-//    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-//        super.onViewCreated(view, savedInstanceState)
-//        logger.debug("DLG: sourceType=${viewModel.sourceType.value}, ${SourceType.idResolver.id2value(view.findViewById<RadioGroup>(R.id.source_type_selector).checkedRadioButtonId) }")
-//
-//    }
-
-    private var listPopup: ListPopupWindow? = null
-    private fun selectCategory() {
-        val cap = viewModel.capability.value ?: return
-        if(!cap.supportCategory.readable || cap.categoryList.size<=1) return
-        val adapter = ArrayAdapter(context, R.layout.list_item_category, cap.categoryList.map {it.label})
-        listPopup = ListPopupWindow(context)
-            .apply {
-                setAdapter(adapter)
-                anchorView = controls.categoryButton
-                setOnItemClickListener { _, _, position, _ ->
-                    val cat = adapter.getItem(position)
-                    if(null!=cat) {
-                        viewModel.category.value = cat
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            HostList(vm)
+            val sourceType by vm.sourceType.collectAsState()
+            Section(stringResource(R.string.src_type_label)) {
+                Row(Modifier.selectableGroup()) {
+                    SourceType.entries.forEach { type ->
+                        LabeledRadioButton(stringResource(type.labelId), type == sourceType) { vm.sourceType.value = type }
                     }
-                    listPopup?.dismiss()
-                    listPopup = null
                 }
-                show()
             }
+            if (sourceType == SourceType.DB && capability != null) {
+                Filters(vm, capability)
+            }
+        }
     }
 
-    override fun onPositive() {
-        viewModel.checkOnClosing(true)
+    @Composable
+    private fun HostList(vm: HostSettingsViewModel) {
+        val context = LocalContext.current
+        val hosts by vm.hostList.collectAsState()
+        val activeHost by vm.activeHost.collectAsState()
+        val hasCamera = remember { QRCodeDialog.hasCamera(context) }
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.host_addr_label), fontWeight = FontWeight.Bold)
+                IconButton(onClick = vm::addHost) {
+                    Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.add_button), tint = MaterialTheme.colorScheme.primary)
+                }
+                if (hasCamera) {
+                    IconButton(onClick = { pairingWithQRCode(vm) }) {
+                        Icon(painterResource(R.drawable.ic_qr_code), stringResource(R.string.scan_qr_code), tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 150.dp)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraSmall)
+                    .padding(horizontal = 5.dp),
+            ) {
+                if (hosts.isEmpty()) {
+                    Text(stringResource(R.string.no_host), Modifier.align(Alignment.Center))
+                }
+                Column {
+                    hosts.forEach { HostItem(vm, it, it == activeHost) }
+                }
+            }
+        }
     }
 
-    override fun onNegative() {
-        viewModel.checkOnClosing(false)
+    @Composable
+    private fun HostItem(vm: HostSettingsViewModel, host: HostAddressEntity, active: Boolean) {
+        Row(
+            Modifier.fillMaxWidth().clickable { vm.onActiveHostSelected(host) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_check),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp).alpha(if (active) 1f else 0f),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Column(Modifier.weight(1f).padding(horizontal = 5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(host.name.ifBlank { "no name" }, fontWeight = FontWeight.Bold)
+                    if (host.isHttps) {
+                        Icon(painterResource(R.drawable.ic_lock), contentDescription = "HTTPS", modifier = Modifier.padding(start = 4.dp).size(16.dp))
+                    }
+                }
+                Text(
+                    if (host.hostname.isNullOrEmpty()) host.address else "${host.hostname} (${host.address})",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            IconButton(onClick = { vm.editHost(host) }) {
+                Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.edit_host))
+            }
+            IconButton(onClick = { vm.removeHost(host) }) {
+                Icon(painterResource(R.drawable.ic_close), stringResource(R.string.remove_host))
+            }
+        }
+    }
+
+    /** 動画リストの絞り込み（サーバーが対応しているものだけ） */
+    @Composable
+    private fun Filters(vm: HostSettingsViewModel, capability: ServerCapability) {
+        if (capability.supportRating.readable) {
+            val rating by vm.rating.collectAsState()
+            Section(stringResource(R.string.rating_label)) {
+                RatingSelector(capability.ratingList, rating) { vm.rating.value = it }
+            }
+        }
+        if (capability.supportMark.readable) {
+            val marks by vm.marks.collectAsState()
+            Section(stringResource(R.string.mark_label)) {
+                MarkSelector(capability.markList, isSelected = { it in marks }) { mark, checked ->
+                    vm.marks.value = if (checked) marks + mark else marks - mark
+                }
+            }
+        }
+        if (capability.supportCategory.readable) {
+            val category by vm.category.collectAsState()
+            val labels = capability.categoryList.map { it.label }
+            Section(stringResource(R.string.category_label)) {
+                DropdownSelector(labels, category, { vm.category.value = it }, enabled = labels.size > 1) { it }
+            }
+        }
+    }
+
+    private fun pairingWithQRCode(vm: HostSettingsViewModel) = vm.launchExclusive {
+        if (!requestPermission(Manifest.permission.CAMERA)) return@launchExclusive
+        val text = QRCodeDialog.show("Pairing", "Scan QR Code on your Boo App") { it.startsWith("bootube:") } ?: return@launchExclusive
+        val pairing = PairingUri.parse(text.toUri()) ?: return@launchExclusive
+        vm.checkAndAddHost(pairing.toEntity())
     }
 }

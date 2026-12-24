@@ -1,21 +1,22 @@
 package io.github.toyota32k.boodroid.data
 
-import io.github.toyota32k.binder.list.ObservableList
 import io.github.toyota32k.boodroid.common.toIterable
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
 import io.github.toyota32k.boodroid.viewmodel.MainViewModel.Companion.logger
+import kotlin.math.max
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONObject
-import kotlin.math.max
-import kotlin.time.Duration.Companion.seconds
 
 class WhatsNewModel {
     data class WNItem(val id:String, val name:String) {
@@ -30,8 +31,8 @@ class WhatsNewModel {
             }
         }
     }
-    val whatsNewList = ObservableList<WNItem>()
-    val hasNewItems = MutableStateFlow<Boolean>(false)
+    private val _whatsNewList = MutableStateFlow<List<WNItem>>(emptyList())
+    val whatsNewList: StateFlow<List<WNItem>> = _whatsNewList
     private var checker: Checker? = null
     private class Checker(val hostName:String, initialDate:Long, val updateItems:(Checker, List<WNItem>)->Unit) {
         companion object {
@@ -108,17 +109,13 @@ class WhatsNewModel {
 
     fun reset() {
         synchronized(this) {
-            whatsNewList.clear()
-            hasNewItems.value = false
+            _whatsNewList.value = emptyList()
         }
     }
 
     fun resetOne(id:String) {
         synchronized(this) {
-            whatsNewList.removeAll { it.id == id }
-            if (whatsNewList.isEmpty()) {
-                hasNewItems.value = false
-            }
+            _whatsNewList.update { list -> list.filterNot { it.id == id } }
         }
     }
 
@@ -133,8 +130,7 @@ class WhatsNewModel {
     private fun onNewItems(caller:Checker, list:List<WNItem>) {
         synchronized(this) {
             if (caller != checker||list.isEmpty()) return
-            whatsNewList.addAll(list)
-            hasNewItems.value = true
+            _whatsNewList.update { it + list }
         }
     }
 

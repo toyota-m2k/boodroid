@@ -1,5 +1,8 @@
 package io.github.toyota32k.boodroid.data
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import io.github.toyota32k.boodroid.auth.Authentication.Companion.logger
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
 import io.github.toyota32k.lib.player.model.IChapter
@@ -10,12 +13,12 @@ import io.github.toyota32k.lib.player.model.IMediaSourceWithChapter
 import io.github.toyota32k.lib.player.model.IMutableChapterList
 import io.github.toyota32k.lib.player.model.Range
 import io.github.toyota32k.lib.player.model.chapter.MutableChapterList
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.util.concurrent.atomic.AtomicLong
 
 interface ISizedItem : IMediaSource {
     val size:Long
@@ -36,7 +39,8 @@ class VideoItem private constructor (j: JSONObject, val chapterRetriever: (suspe
     override var startPosition:AtomicLong = AtomicLong(0L)
     private var chapterList : IChapterList? = null
 
-    var isNew:Boolean = false
+    /** 新着マークを付けるか（一覧の表示が追従するように、Compose の State にしている） */
+    var isNew:Boolean by mutableStateOf(false)
 
     private suspend fun retrieveChapterList(): IChapterList {
         if (chapterRetriever == null) {

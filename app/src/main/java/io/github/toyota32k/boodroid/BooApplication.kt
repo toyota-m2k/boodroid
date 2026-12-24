@@ -1,14 +1,13 @@
 package io.github.toyota32k.boodroid
 
 import android.app.Application
-import android.graphics.Rect
 import android.util.Log
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import io.github.toyota32k.boodroid.offline.OfflineManager
 import io.github.toyota32k.boodroid.viewmodel.AppViewModel
-import io.github.toyota32k.dialog.UtDialogConfig
-import io.github.toyota32k.dialog.UtStandardString
+import io.github.toyota32k.compose.dialog.UtComposeDialogConfig
+import io.github.toyota32k.compose.dialog.UtComposeTaskManager
 import io.github.toyota32k.logger.UtLog
 import io.github.toyota32k.logger.UtLogConfig
 import io.github.toyota32k.utils.UtLazyResetableValue
@@ -33,16 +32,8 @@ class BooApplication : Application(), ViewModelStoreOwner {
     override fun onCreate() {
         super.onCreate()
         UtLib.initialize(applicationContext)
-        UtDialogConfig.apply {
-            solidBackgroundOnPhone = false
-            showDialogImmediately = UtDialogConfig.ShowDialogMode.Commit
-            showInDialogModeAsDefault = false
-            draggable = true
-            dialogTheme = io.github.toyota32k.dialog.R.style.UtDialogThemeTertiary
-//            systemZoneOption = UtDialogConfig.SystemZoneOption.HIDE_ACTION_BAR
-//            dialogMarginOnLandscape = null
-//            useLegacyTheme()
-        }
+        UtComposeTaskManager.application = this
+        UtComposeDialogConfig.draggable = true
         UtLogConfig.logLevel =
             if (BuildConfig.DEBUG) {
                 Log.DEBUG
@@ -52,7 +43,7 @@ class BooApplication : Application(), ViewModelStoreOwner {
 
         val appViewModel = AppViewModel.instance
         if (!AppViewModel.instance.settings.isValid) {
-            appViewModel.hostSettingsCommand.invoke()
+            appViewModel.openHostSettings()
         }
     }
 

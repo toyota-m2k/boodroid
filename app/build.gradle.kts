@@ -59,7 +59,6 @@ configure<ApplicationExtension> {
     }
     buildFeatures {
         buildConfig = true
-        viewBinding = true
         compose = true
     }
 }
@@ -71,10 +70,8 @@ kotlin {
 dependencies {
     implementation(libs.core.ktx)
     implementation(libs.appcompat)
-    implementation(libs.constraintlayout)
     implementation(libs.material)
     implementation(libs.androidx.preference.ktx)
-    implementation(libs.androidx.recyclerview)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.activity)
@@ -88,22 +85,16 @@ dependencies {
     implementation(libs.coroutines.core)
     implementation(libs.coroutines.android)
 
-    implementation(libs.lifecycle.extensions)
     implementation(libs.lifecycle.viewmodel.ktx)
     implementation(libs.lifecycle.runtime.ktx)
-    implementation(libs.lifecycle.livedata.ktx)
 
     implementation(libs.media3.ui)
     implementation(libs.androidx.media3.common)
     implementation(libs.media3.datasource.okhttp)
 
     implementation(libs.android.utilities)
-    implementation(libs.android.binding)
-    implementation(libs.android.dialog)
     implementation(libs.android.compose.dialog)
     implementation(libs.android.themes)
-    implementation(libs.android.viewex)
-    implementation(libs.android.media.player)
     implementation(libs.android.media.player.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

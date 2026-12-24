@@ -143,9 +143,6 @@ class QRCodeDialog(title: String) : UtComposeDialog() {
         widthOption = WidthOption.FULL
         heightOption = HeightOption.FULL
         cancellable = true
-        // 移行中：android-dialog の HostSettingsDialog（DialogFragment＝別ウィンドウ）から開かれるので、
-        // その上に出るよう、別ウィンドウで表示する。HostSettingsDialog を移したら外す。
-        displayMode = DisplayMode.WINDOW
     }
 
     private enum class ScanType(val code: Int) {
