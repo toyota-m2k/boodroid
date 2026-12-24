@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.toyota32k.boodroid.BooApplication
 import io.github.toyota32k.boodroid.R
@@ -42,10 +43,14 @@ import io.github.toyota32k.compose.themes.ContrastLevel
 import io.github.toyota32k.compose.themes.NightMode
 import io.github.toyota32k.compose.themes.ThemeSettings
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 
 /**
  * 環境設定ダイアログ（Compose 版）
- * テーマの変更は、AppViewModel.settingsFlow を監視している BooTheme が反映する。
+ * テーマの変更は、選んだ時点で AppViewModel.themePreview を通して BooTheme が反映する。
+ * 保存するのは OK のときだけで、キャンセルすると元のテーマに戻る。
  */
 class PreferencesDialog : UtComposeDialog() {
     class PreferencesViewModel : UtComposeTaskViewModel() {
@@ -57,6 +62,18 @@ class PreferencesDialog : UtComposeDialog() {
         val loopPlayback = MutableStateFlow(settings.loopPlayback)
         /** 入力中の文字列（空のこともある） */
         val slideInterval = MutableStateFlow(settings.slideInterval.toString())
+
+        init {
+            combine(theme, contrastLevel, dayNightMode, ::ThemeSettings)
+                .onEach { AppViewModel.instance.setThemePreview(it) }
+                .launchIn(viewModelScope)
+        }
+
+        /** OK（保存後）・キャンセルのどちらで閉じても呼ばれる。以後は、保存されている設定に従う。 */
+        override fun onCleared() {
+            AppViewModel.instance.setThemePreview(null)
+            super.onCleared()
+        }
 
         fun save() {
             val current = AppViewModel.instance.settings
