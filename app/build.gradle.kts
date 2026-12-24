@@ -94,6 +94,7 @@ dependencies {
 
     implementation(libs.android.utilities)
     implementation(libs.android.compose.dialog)
+    implementation(libs.android.compose.util)
     implementation(libs.android.themes)
     implementation(libs.android.media.player.compose)
     implementation(platform(libs.androidx.compose.bom))

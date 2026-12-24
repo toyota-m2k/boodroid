@@ -2,14 +2,11 @@ package io.github.toyota32k.boodroid.dialog
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,6 +37,7 @@ import io.github.toyota32k.compose.dialog.UtComposeDialog
 import io.github.toyota32k.compose.dialog.UtComposeTask
 import io.github.toyota32k.compose.dialog.UtGuardColor
 import io.github.toyota32k.compose.dialog.showConfirmMessageBox
+import io.github.toyota32k.compose.util.CircularProgressBar
 
 /**
  * 動画の評価（Rating / Mark / Category）とオフライン登録を設定するダイアログ（Compose 版）。
@@ -160,15 +158,12 @@ class RatingDialog : UtComposeDialog() {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Switch(checked = offline, onCheckedChange = { vm.offline.value = it })
             if (handling) {
-                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        progress = { progress / 100f },
-                        modifier = Modifier.size(48.dp),
-                        color = MaterialTheme.colorScheme.tertiary,
-                        trackColor = MaterialTheme.colorScheme.surfaceBright,
-                    )
-                    Text("$progress", fontSize = 12.sp)
-                }
+                CircularProgressBar(
+                    progress = progress,
+                    progressColor = MaterialTheme.colorScheme.tertiary,
+                    ringBaseColor = MaterialTheme.colorScheme.surfaceBright,
+                    insideRingColor = MaterialTheme.colorScheme.surface,
+                )
             }
         }
     }
