@@ -28,6 +28,7 @@ import io.github.toyota32k.boodroid.data.VideoListSource
 import io.github.toyota32k.boodroid.dialog.HostSettingsDialog
 import io.github.toyota32k.compose.dialog.UtComposeTask
 import io.github.toyota32k.compose.dialog.requestPermission
+import io.github.toyota32k.compose.themes.ThemeSettings
 import io.github.toyota32k.lib.player.model.IMediaFeed
 import io.github.toyota32k.lib.player.model.IMediaSource
 import io.github.toyota32k.lib.player.model.PhotoSizeOption
@@ -397,6 +398,13 @@ class AppViewModel: ViewModel(), IUtPropertyHost {
 
     /** 環境設定の変更を監視するための Flow（テーマの反映に使う） */
     val settingsFlow: StateFlow<Settings> = MutableStateFlow(settings)
+
+    /** 環境設定ダイアログで選択中の（まだ保存していない）テーマ。null なら、保存されている設定に従う。 */
+    val themePreview: StateFlow<ThemeSettings?> = MutableStateFlow(null)
+
+    fun setThemePreview(themeSettings: ThemeSettings?) {
+        themePreview.mutable.value = themeSettings
+    }
 
     fun changeSettings(settings:Settings, needRefresh:Boolean) {
         this.settings = settings

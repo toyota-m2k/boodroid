@@ -13,13 +13,15 @@ import io.github.toyota32k.compose.themes.UtTheme
 
 /**
  * アプリのテーマ。環境設定で選ばれたテーマ・コントラスト・昼夜に従い、設定が変わるとすぐに反映する。
+ * 環境設定ダイアログの表示中は、保存前でも、そこで選択中のテーマを反映する。
  *
  * ウィンドウの背景（XML のテーマ）は端末の昼夜に従うので、ステータスバーの下なども含めて、画面全体に背景色を塗る。
  */
 @Composable
 fun BooTheme(content: @Composable () -> Unit) {
     val settings by AppViewModel.instance.settingsFlow.collectAsState()
-    UtTheme(settings.themeSettings) {
+    val preview by AppViewModel.instance.themePreview.collectAsState()
+    UtTheme(preview ?: settings.themeSettings) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             content()
         }
