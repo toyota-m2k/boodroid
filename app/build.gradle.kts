@@ -63,6 +63,17 @@ configure<ApplicationExtension> {
     }
 }
 
+// release APK のファイル名を "boodroid-<versionName>-<versionCode>.apk" にする
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.outputs.forEach { output ->
+            output.outputFileName.set(
+                output.versionName.zip(output.versionCode) { name, code -> "boodroid-$name-$code.apk" }
+            )
+        }
+    }
+}
+
 kotlin {
     jvmToolchain(21)
 }
